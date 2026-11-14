@@ -1,4 +1,5 @@
 import type { RegistrationFamilyMember } from './registration';
+import type { TextParagraph } from './types';
 
 export type AppRole = 'admin' | 'medical_staff' | 'organization_team' | 'scholar' | 'user';
 export type BusBoardingStatus = 'boarded' | 'on_way' | 'problem' | 'read';
@@ -160,6 +161,9 @@ export type QuestionSubmissionLimit = {
 };
 
 export type ReligiousContentRecord = {
+  body?: string;
+  reader_blocks?: TextParagraph[] | null;
+  translation_language?: 'de' | 'en';
   is_imported?: boolean;
   place_ids?: string[];
   source_title?: string;
@@ -179,18 +183,6 @@ export type ReligiousContentRecord = {
   updated_at: string;
   verification_status: 'draft' | 'needs_review' | 'rejected' | 'verified';
   version: string;
-};
-
-export type ReligiousTextParagraphRecord = {
-  translation_en?: string;
-  block_kind?: 'text' | 'introduction' | 'heading' | 'note';
-  arabic: string;
-  content_id: string;
-  created_at: string;
-  id: number;
-  position: number;
-  translation_de: string;
-  transliteration: string;
 };
 
 export type RoleAssignmentAudit = {
@@ -567,9 +559,16 @@ export type TripGuidanceResponse = {
   updated_at: string;
 };
 
+export type ShrinePlaceRecord = {
+  id: string; slug: string; name: string; city: string; province: string; description: string;
+  latitude: number; longitude: number; source_url: string; image_url: string;
+  verification_status: 'needs_review'; created_at: string;
+};
+
 export type Database = {
   public: {
     Tables: {
+      shrine_places: { Row: ShrinePlaceRecord; Insert: never; Update: never; Relationships: [] };
       registration_settings: { Row: { id: number; enabled: boolean }; Insert: never; Update: never; Relationships: [] };
       admin_push_messages: { Row: AdminPushMessage; Insert: never; Update: never; Relationships: [] };
       admin_push_notification_attempts: { Row: AdminPushNotificationAttempt; Insert: never; Update: never; Relationships: [] };
@@ -889,6 +888,9 @@ export type Database = {
       };
       religious_contents: {
         Insert: {
+          body?: string;
+          reader_blocks?: TextParagraph[] | null;
+          translation_language?: 'de' | 'en';
           is_imported?: boolean;
           place_ids?: string[];
           source_title?: string;
@@ -912,6 +914,9 @@ export type Database = {
         Relationships: [];
         Row: ReligiousContentRecord;
         Update: {
+          body?: string;
+          reader_blocks?: TextParagraph[] | null;
+          translation_language?: 'de' | 'en';
           is_imported?: boolean;
           place_ids?: string[];
           source_title?: string;
@@ -929,38 +934,6 @@ export type Database = {
           updated_at?: string;
           verification_status?: ReligiousContentRecord['verification_status'];
           version?: string;
-        };
-      };
-      religious_text_paragraphs: {
-        Insert: {
-          translation_en?: string;
-          block_kind?: ReligiousTextParagraphRecord['block_kind'];
-          arabic: string;
-          content_id: string;
-          created_at?: string;
-          id?: never;
-          position: number;
-          translation_de: string;
-          transliteration: string;
-        };
-        Relationships: [
-          {
-            foreignKeyName: 'religious_text_paragraphs_content_id_fkey';
-            columns: ['content_id'];
-            isOneToOne: false;
-            referencedRelation: 'religious_contents';
-            referencedColumns: ['id'];
-          },
-        ];
-        Row: ReligiousTextParagraphRecord;
-        Update: {
-          translation_en?: string;
-          block_kind?: ReligiousTextParagraphRecord['block_kind'];
-          arabic?: string;
-          content_id?: string;
-          position?: number;
-          translation_de?: string;
-          transliteration?: string;
         };
       };
       push_notification_devices: {
@@ -1277,14 +1250,19 @@ export type Database = {
     };
     Views: Record<string, never>;
     Functions: {
+      admin_create_shrine: {
+        Args: { p_entry: { id: string; name: string; city: string; province: string; description: string;
+          latitude: number; longitude: number; source_url: string; image_url: string } };
+        Returns: ShrinePlaceRecord;
+      };
       admin_save_reader_content: {
         Args: {
           p_content: {
             id: string; slug: string; title: string; notes: string; content_type: ReligiousContentRecord['content_type'];
             place_ids: string[]; source_title: string; source_url: string;
-            publish: boolean; unresolved_blocks: number[];
+            publish: boolean; unresolved_blocks: number[]; translation_language?: 'de' | 'en';
           };
-          p_paragraphs: { kind?: ReligiousTextParagraphRecord['block_kind']; arabic: string; transliteration: string; translation_de: string; translation_en?: string }[];
+          p_paragraphs: TextParagraph[];
           p_raw_text: string;
           p_raw_german: string;
           p_expected_updated_at: string | null;

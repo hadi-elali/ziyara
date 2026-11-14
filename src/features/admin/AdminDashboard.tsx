@@ -586,6 +586,15 @@ export function AdminDashboard({ section }: { section?: AdminSection }) {
                   </View>
                   <View style={{ width: tileSize }}>
                     <AdminSectionHeader
+                      description={t('shrines.description')}
+                      icon="map"
+                      onPress={() => router.push(adminSectionRoute('shrines'))}
+                      status={t('admin.manage')}
+                      title={t('shrines.title')}
+                    />
+                  </View>
+                  <View style={{ width: tileSize }}>
+                    <AdminSectionHeader
                       description={t('contentImport.description')}
                       icon="book"
                       onPress={() => router.push(adminSectionRoute('content'))}

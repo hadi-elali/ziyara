@@ -11,6 +11,7 @@ export const adminSections = [
   'users',
   'registration',
   'content',
+  'shrines',
 ] as const;
 
 export type AdminSection = (typeof adminSections)[number];
@@ -28,4 +29,5 @@ export const adminSectionTitleKeys: Record<AdminSection, string> = {
   users: 'admin.section.users.title',
   registration: 'admin.registration.title',
   content: 'contentImport.title',
+  shrines: 'shrines.title',
 };

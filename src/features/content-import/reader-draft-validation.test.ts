@@ -7,6 +7,7 @@ const original = 'نص تجريبي\nlatin sample\nEnglish sample';
 const valid: ReaderDraft = {
   id: 'reader-test', title: 'Example title', slug: 'example-title', contentType: 'ziyarah',
   notes: '', sourceTitle: '', sourceUrl: '', placeIds: ['place-test'],
+  translationLanguage: 'en',
   rawText: original, parsedRaw: original, rawGerman: '', unresolved: [], updatedAt: null, wasPublished: false,
   paragraphs: [{ arabic: 'نص تجريبي', transliteration: 'latin sample', translation_de: '', translation_en: 'English sample' }],
 };

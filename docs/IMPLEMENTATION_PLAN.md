@@ -4,6 +4,39 @@ This app is a production-ready mobile guide for Shia ziyarah in Iraq, built with
 
 Religious-content rule: do not write unverified duas, ziyarat, Arabic text, transliteration, translation, hadith, devotional instructions, or religious claims. Use placeholders, source fields, and `needs_review` status until qualified review is complete.
 
+## 14 November 2026: Auto-collapse imports and expose section removal
+
+- Collapse the original text and dismiss the keyboard after creating/recreating a preview, adding an introduction/text/note, or automatically preparing the first preview on save/publication. Retain the original and manual expand/collapse controls; successful saves still reset to a fresh empty form.
+- Expose the existing remove action directly beside each section's Edit button, with a danger style and trash icon. Keep it available when the section editor is closed, including for newly added empty sections. Preserve the existing index adjustment, busy state and protection against recreating deleted sections during saving.
+- Update existing editor cases for auto-collapse, reopening, failed-save retries and removing all three insertable section kinds. No schema, package or native configuration changes. Validation: 57 targeted tests in three existing suites, TypeScript and diff checks pass. Lint retains the existing Home AsyncStorage warning; the local Expo alignment check retains its offline caveat. No additional Doctor, export, browser or device runs with unchanged packages; practical device validation remains pending.
+
+## 14 November 2026: Focused reader performance improvements
+
+- Keep the existing document schema and paragraph-card appearance. Use one virtualized `FlatList`, share the existing paragraph component with the editor preview, memoize localized/visible content and generate the full clipboard text only on demand. Preserve safe areas, display controls and reading progress.
+- Read stored blocks without the duplicate body. Fetch a plain body only when blocks are absent, require the same `updated_at`, and retry a version race once. Preserve withdrawal/error handling. No new backend RPC or migration.
+- Bound the existing published cache to 20 opened documents and 500,000 serialized body characters, retaining metadata for evicted/oversized bodies. Preserve read recency, migrate old cache snapshots and reconcile catalogue versions with a linear Map lookup rather than repeated array scans.
+- Validation: 88 focused Jest tests in eight suites, TypeScript, diff checks and iOS/Android exports pass. Lint retains the known Home AsyncStorage warning; local Expo validation retains its offline caveat and online Doctor passes 20/21 with nine known patch mismatches. No dependency/native configuration changes, browser/web exports, device validation or load benchmark. Reload/deliver the updated JavaScript client.
+
+## 14 November 2026: Reconcile the pending shrine migration
+
+- Apply the previously excluded `20261113020000_admin_create_shrines.sql` remotely using `--include-all --skip-vault` after a dry run confirms it is the only pending migration. Its timestamp precedes the already applied reader-document migration, which caused the ordinary push to refuse it. The final ordinary dry run without `--include-all` reports the remote database is up to date.
+- All 22 existing shrine pgTAP checks pass again in a fully rolled-back local transaction. Confirm the remote shrine table, creation RPC, RLS, denied anonymous reads and denied direct client writes. All seven reader documents and 680 blocks remain present, with the old paragraph table removed. No app, dependency or native configuration changes.
+
+## 14 November 2026: One complete reader document per row
+
+- Replace paragraph records through `20261114000000_store_reader_documents.sql`. Store readable full text in `religious_contents.body`, default input translation language to English, and support German explicitly without requiring it. Parse pasted Arabic/transliteration/translation into the existing cards.
+- Backfill every existing component in reading order before dropping `religious_text_paragraphs`. Keep exact editor corrections, Markdown, block roles and both translations in optional ordered `reader_blocks` within the same row. Clear obsolete layout whenever body/input language changes directly; retain it on metadata changes. Preserve private originals, publication policy, RLS, atomic saves and optimistic concurrency.
+- Read full documents once in the reader/editor, without paragraph pagination. Select metadata only for lists. Coordinate migration and updated client delivery because old paragraph-querying clients become incompatible. No dependency or native configuration changes; keep the existing no-browser/no-web-export preference. Validation: 75 focused Jest tests in six suites, 65 rolled-back pgTAP assertions, exact migration snapshot comparisons, TypeScript, diff checks and iOS/Android exports pass. Lint retains the existing Home AsyncStorage warning; offline Expo alignment passes with its caveat and online Doctor passes 20/21 with nine known patch mismatches. No native build or device verification.
+- Applied only `20261114000000` remotely on 14 November 2026 after an isolated dry run; leave the unrelated pending `20261113020000` shrine migration out. All seven documents and 680 blocks are preserved. Before/after text, metadata and private-original checksums match, the old paragraph table is gone, and document bodies match their layouts. Local SQL tests were fully rolled back. Deliver/reload the updated client.
+
+## 13 November 2026: Admin-created shrines
+
+- Add `/admin/shrines` as the thirteenth protected admin section. Create shrines with name, existing/new city, optional province/description, required map coordinates and optional source/image links with image attribution. Preserve failed submissions and request identity; reset only on successful saving. Provide German, English and Arabic UI.
+- Add `20261113020000_admin_create_shrines.sql` with an authenticated-readable `shrine_places` table and a current-admin-only creation RPC. Deny direct writes and anonymous access, validate fields on the server, generate nonconflicting slugs, keep every entry `needs_review`, and make retries idempotent without overwriting saved entries.
+- Merge additions with unchanged bundled offline places through `usePlaceCatalog`. Cache validated metadata, reconcile on focus and ignore stale responses after creation. Integrate Home cities, city/detail views, both maps, search, bookmarks and reader-editor place assignment. External images still need network/cache; no new dependencies or native configuration changes.
+- Apply the new migration on the target project before client delivery. Local database checks run in a fully rolled-back transaction; remote rollout was completed on 14 November as described above; practical device checks remain pending. Preserve the documented preference to skip browser tests and web exports.
+- Validation: 93 focused Jest tests in eight suites, 22 rolled-back pgTAP assertions, TypeScript, diff checks and iOS/Android exports pass. Lint retains the existing Home AsyncStorage warning; local Expo alignment has its offline caveat. Online Doctor passes 20/21 checks with the same nine known SDK-57 patch mismatches. No package/configuration changes, device validation or remote deployment.
+
 ## 13 November 2026: Preserve edited sections when publishing
 
 - Remove save/publication's dependency on matching original input with the preview. Existing sections are authoritative, including edited translations, introduction/note types and accepted assignments. Only import automatically before the first preview and without manually created sections; never restore deliberately deleted sections during saving.

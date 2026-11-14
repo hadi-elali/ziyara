@@ -9,7 +9,8 @@ import { Section } from '@/components/ui/section';
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
 import { searchCatalog, type SearchFilter, type SearchResult } from '@/data/catalog';
-import { getPlaceBySlug } from '@/data/places';
+import { usePlaceCatalog } from '@/features/places/place-catalog';
+import type { Place } from '@/domain/types';
 import { useI18n } from '@/features/i18n/i18n';
 import { localizePlace } from '@/features/i18n/localizedData';
 import { placeRoute, readerRoute, singleRouteParam } from '@/features/navigation/routes';
@@ -26,9 +27,10 @@ export default function SearchScreen() {
   const [filter, setFilter] = useState<SearchFilter>('all');
   const theme = useTheme();
   const { isRTL, language, t } = useI18n();
+  const { places } = usePlaceCatalog();
   const { contents, error, refresh } = useImportedContentCatalog();
 
-  const results = useMemo(() => searchCatalog(query, filter, language, contents), [filter, language, query, contents]);
+  const results = useMemo(() => searchCatalog(query, filter, language, contents, places), [filter, language, query, contents, places]);
 
   return (
     <Screen>
@@ -86,7 +88,7 @@ export default function SearchScreen() {
         })}>
         <View style={styles.results}>
           {results.map((result) => (
-            <SearchResultCard key={`${result.kind}-${result.id}`} result={result} />
+            <SearchResultCard key={`${result.kind}-${result.id}`} result={result} places={places} />
           ))}
           {results.length === 0 && (
             <View style={[styles.empty, { borderColor: theme.border }]}>
@@ -102,11 +104,11 @@ export default function SearchScreen() {
   );
 }
 
-function SearchResultCard({ result }: { result: SearchResult }) {
+function SearchResultCard({ result, places }: { result: SearchResult; places: Place[] }) {
   const { language } = useI18n();
 
   if (result.kind === 'place') {
-    const place = getPlaceBySlug(result.slug);
+    const place = places.find((place) => place.slug === result.slug);
 
     if (place) {
       return <PlaceImageCard place={localizePlace(place, language)} />;

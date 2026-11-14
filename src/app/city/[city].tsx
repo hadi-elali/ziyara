@@ -6,7 +6,7 @@ import { Screen } from "@/components/ui/screen";
 import { Section } from "@/components/ui/section";
 import { ThemedText } from "@/components/themed-text";
 import { Spacing } from "@/constants/theme";
-import { getPlacesByCity } from "@/data/places";
+import { usePlaceCatalog } from "@/features/places/place-catalog";
 import type { Place } from "@/domain/types";
 import { useI18n } from "@/features/i18n/i18n";
 import { localizeCityName, localizePlaces } from "@/features/i18n/localizedData";
@@ -42,7 +42,8 @@ export default function CityScreen() {
   const params = useLocalSearchParams<{ city?: string | string[] }>();
   const city = singleRouteParam(params.city);
   const { language, t } = useI18n();
-  const places = localizePlaces(getPlacesByCity(city), language);
+  const { places: catalogPlaces } = usePlaceCatalog();
+  const places = localizePlaces(catalogPlaces.filter((place) => place.city.toLocaleLowerCase() === city?.trim().toLocaleLowerCase()), language);
   const title = city ? localizeCityName(city, language) : t("city.titleFallback");
   const cityRegion = getCityRegion(places);
   const cityDescription = t(

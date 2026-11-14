@@ -5,6 +5,10 @@ import { Alert, TextInput } from 'react-native';
 import { AdminContentImportPanel } from './AdminContentImportPanel';
 import { newReaderDraft, saveReaderDraft, type ReaderDraft } from './reader-content-admin';
 import { Button } from '@/components/ui/button';
+import type { Place } from '@/domain/types';
+import { mapShrinePlace } from '@/features/places/shrine-data';
+
+let mockAdditionalPlaces: Place[] = [];
 
 const mockList = jest.fn<() => Promise<unknown[]>>();
 const mockRead = jest.fn<(id: string) => Promise<ReaderDraft>>();
@@ -15,6 +19,9 @@ jest.mock('./reader-content-admin', () => ({
   saveReaderDraft: (...args: Parameters<typeof saveReaderDraft>) => mockSave(...args),
 }));
 jest.mock('@/features/auth/supabase', () => ({ supabase: {} }));
+jest.mock('@/features/places/place-catalog', () => ({ usePlaceCatalog: () => ({
+  places: [...jest.requireActual<typeof import('@/data/places')>('@/data/places').allPlaces, ...mockAdditionalPlaces],
+}) }));
 jest.mock('expo-router', () => ({ useNavigation: () => ({ dispatch: jest.fn() }), useFocusEffect: (callback: () => () => void) => {
   const { useEffect } = jest.requireActual<typeof import('react')>('react');
   useEffect(callback, [callback]);
@@ -36,6 +43,7 @@ let renderer: ReactTestRenderer;
 let alertSpy: { mockRestore: () => void };
 beforeAll(() => { actGlobal.IS_REACT_ACT_ENVIRONMENT = true; });
 beforeEach(() => {
+  mockAdditionalPlaces = [];
   jest.clearAllMocks(); mockList.mockResolvedValue([]);
   mockSave.mockReset().mockImplementation(async (draft, publish) => ({ id: draft.id, title: draft.title, slug: draft.slug,
     is_published: publish, updated_at: '2026-11-13T12:00:00Z' } as Awaited<ReturnType<typeof saveReaderDraft>>));
@@ -76,6 +84,16 @@ it('imports a full source and saves all aligned components in a private draft', 
   }), false);
 });
 
+it('saves pasted German as German when its language is selected before the first save', async () => {
+  await startNew(false);
+  await act(async () => renderer.root.findAllByProps({ accessibilityRole: 'checkbox', accessibilityLabel: 'contentImport.de' })[0].props.onPress());
+  await input('contentImport.raw', 'نص تجريبي\n*latin sample*\nDeutsches Beispiel');
+  await tap('contentImport.publish');
+  expect(mockSave).toHaveBeenCalledWith(expect.objectContaining({ translationLanguage: 'de',
+    paragraphs: [expect.objectContaining({ arabic: 'نص تجريبي', transliteration: 'latin sample', translation_de: 'Deutsches Beispiel', translation_en: '' })],
+  }), true);
+});
+
 it('publishes a complete text without a source title or review switches', async () => {
   await startNew();
   mockSave.mockImplementation(async (draft) => ({ id: draft.id, title: draft.title, slug: draft.slug,
@@ -91,10 +109,28 @@ it('publishes a complete text without a source title or review switches', async 
   expect(mockSave).toHaveBeenCalledWith(expect.objectContaining({ sourceTitle: '', sourceUrl: '' }), true);
 });
 
+it('allows assigning a reader to a newly created shrine in a new city', async () => {
+  const place = mapShrinePlace({
+    id: 'custom-reader-12345678', slug: 'schrein-custom-reader-12345678', name: 'Synthetic shrine', city: 'Teststadt',
+    province: '', description: '', latitude: 32.5, longitude: 44, source_url: '', image_url: '',
+    verification_status: 'needs_review', created_at: '2026-11-13',
+  });
+  mockAdditionalPlaces = [place];
+  await act(async () => { renderer = create(<AdminContentImportPanel />); });
+  await tap('contentImport.new');
+  await input('contentImport.name', 'Synthetic reader');
+  await act(async () => renderer.root.findAllByProps({ accessibilityRole: 'checkbox', accessibilityLabel: 'Teststadt' })[0].props.onPress());
+  await act(async () => renderer.root.findAllByProps({ accessibilityRole: 'checkbox', accessibilityLabel: place.name })[0].props.onPress());
+  await input('contentImport.raw', 'Synthetic editor sample');
+  await tap('contentImport.saveDraft');
+  expect(mockSave).toHaveBeenCalledWith(expect.objectContaining({ placeIds: [place.id] }), false);
+});
+
 it.each([false, true])('saves edited sections without recreating them when the original differs (publish: %s)', async (publish) => {
   await startNew();
   await tap('contentImport.edit');
   await input('contentImport.de', 'Manually edited translation');
+  await tap('contentImport.expandRaw');
   await input('contentImport.raw', 'Changed original');
   await tap(publish ? 'contentImport.publish' : 'contentImport.saveDraft');
   expect(alertSpy).not.toHaveBeenCalled();
@@ -117,7 +153,8 @@ it('publishes accepted introductions and notes without resetting translations or
   await input('contentImport.de', 'German closing sample');
   await act(async () => renderer.root.findAllByProps({ accessibilityRole: 'checkbox', accessibilityLabel: 'contentImport.kind.note' })[0].props.onPress());
   expect(renderer.root.findAllByType(Button).filter((node) => node.props.label === 'contentImport.resolve')).toHaveLength(0);
-  // A later native input event can change the original's trailing newline.
+  // Editing the original again must still preserve the accepted sections.
+  await tap('contentImport.expandRaw');
   await input('contentImport.raw', `${source}\n`);
   mockSave.mockRejectedValueOnce(new Error('Synthetic network failure'));
   await tap('contentImport.publish');
@@ -134,9 +171,19 @@ it('publishes accepted introductions and notes without resetting translations or
   expect(alertSpy).not.toHaveBeenCalled();
 });
 
-it('does not restore deleted sections automatically when saving', async () => {
+it.each([
+  { action: 'contentImport.addIntro', index: 0 },
+  { action: 'contentImport.addText', index: 1 },
+  { action: 'contentImport.addNote', index: 1 },
+])('removes a newly added section directly after closing its editor ($action)', async ({ action, index }) => {
   await startNew();
-  await tap('contentImport.edit');
+  await tap(action);
+  await act(async () => renderer.root.findAllByType(Button).filter((node) => node.props.label === 'contentImport.edit')[index].props.onPress());
+  expect(renderer.root.findAllByType(TextInput).some((node) => node.props.accessibilityLabel === 'contentImport.de')).toBe(false);
+  const removeButtons = renderer.root.findAllByType(Button).filter((node) => node.props.label === 'contentImport.remove');
+  expect(removeButtons).toHaveLength(2);
+  await act(async () => removeButtons[index].props.onPress());
+  expect(renderer.root.findAllByType(Button).filter((node) => node.props.label === 'contentImport.remove')).toHaveLength(1);
   await tap('contentImport.remove');
   await tap('contentImport.saveDraft');
   expect(mockSave).not.toHaveBeenCalled();
@@ -200,11 +247,12 @@ it('opens an empty new form after saving and gives the next text a separate iden
   expect(next).toEqual(expect.objectContaining({ title: 'Next text', slug: 'next-text', sourceUrl: '', updatedAt: null, wasPublished: false }));
 });
 
-it('collapses original and preview separately, preserves edits and saves while collapsed', async () => {
+it('automatically collapses the imported original, keeps it recoverable and saves edited sections while collapsed', async () => {
   await startNew();
+  expect(renderer.root.findAllByType(TextInput).some((node) => node.props.accessibilityLabel === 'contentImport.raw')).toBe(false);
+  expect(button('contentImport.expandRaw').props.accessibilityState.expanded).toBe(false);
   await tap('contentImport.edit');
   await input('contentImport.de', 'Edited German translation');
-  await tap('contentImport.collapseRaw');
   await tap('contentImport.collapsePreview');
   expect(renderer.root.findAllByType(TextInput).some((node) => ['contentImport.raw', 'contentImport.de'].includes(node.props.accessibilityLabel))).toBe(false);
   expect(button('contentImport.expandRaw').props.accessibilityState.expanded).toBe(false);
@@ -230,6 +278,8 @@ it('keeps ambiguous automatic imports visible for correction before publishing',
     .some((node) => node.props.children === 'contentImport.reviewNeeded')).toBe(true);
   expect(button('contentImport.resolve')).toBeDefined();
   expect(button('contentImport.publish').props.disabled).toBe(false);
+  expect(button('contentImport.expandRaw').props.accessibilityState.expanded).toBe(false);
+  await tap('contentImport.expandRaw');
   expect(renderer.root.findAllByType(TextInput).find((node) => node.props.accessibilityLabel === 'contentImport.raw')!.props.value).toBe('Unassigned sample');
   await tap('contentImport.publish');
   expect(mockSave).not.toHaveBeenCalled();
@@ -245,6 +295,7 @@ it('keeps the edited text after a failed save and permits a retry', async () => 
   expect(renderer.root.findAllByType(TextInput).find((node) => node.props.accessibilityLabel === 'contentImport.name')!.props.value).toBe('A complete title');
   expect(button('contentImport.saveDraft').props.disabled).toBe(false);
   expect(mockSave).toHaveBeenCalledTimes(1);
+  await tap('contentImport.expandRaw');
   expect(renderer.root.findAllByType(TextInput).find((node) => node.props.accessibilityLabel === 'contentImport.raw')!.props.value).toBe('نص تجريبي\nlatin sample\nEnglish sample');
   await tap('contentImport.saveDraft');
   expect(mockSave).toHaveBeenCalledTimes(2);

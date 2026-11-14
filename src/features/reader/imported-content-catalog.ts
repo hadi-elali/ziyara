@@ -5,7 +5,28 @@ import type { ReligiousContent } from '@/domain/types';
 import { supabase } from '@/features/auth/supabase';
 import { getOriginalErrorMessage, withSupabaseReadTimeout } from '@/features/network/supabase-read';
 import { createPersistentState } from '@/features/storage/persistentState';
-import { mapReligiousContentMetadata } from './religious-content-mapping';
+import { mapReligiousContentMetadata, religiousContentMetadataColumns } from './religious-content-mapping';
+
+// Keep metadata for offline discovery; bound the much larger opened documents.
+const maxCachedDocuments = 20;
+const maxCachedBodyCharacters = 500000;
+
+export function limitPublishedReaderBodies(contents: ReligiousContent[]) {
+  let documents = 0;
+  let characters = 0;
+  const next = [...contents];
+  // Opening a document moves it to the end; catalogue refreshes retain this order.
+  for (let index = next.length - 1; index >= 0; index -= 1) {
+    const content = next[index];
+    if (!content.paragraphs.length) continue;
+    const size = JSON.stringify(content.paragraphs).length;
+    if (documents < maxCachedDocuments && characters + size <= maxCachedBodyCharacters) {
+      documents += 1;
+      characters += size;
+    } else next[index] = { ...content, paragraphs: [] };
+  }
+  return next;
+}
 
 export function parsePublishedReaderCache(value: unknown): ReligiousContent[] | undefined {
   if (!Array.isArray(value)) return undefined;
@@ -36,20 +57,31 @@ export function parsePublishedReaderSnapshot(value: unknown): PublishedReaderSna
   // Earlier clients persisted the contents array directly, including confirmed empty results.
   if (Array.isArray(value)) {
     const contents = parsePublishedReaderCache(value);
-    return contents ? { contents, hasCatalogSnapshot: true } : undefined;
+    return contents ? { contents: limitPublishedReaderBodies(contents), hasCatalogSnapshot: true } : undefined;
   }
   if (!value || typeof value !== 'object') return undefined;
   const candidate = value as Partial<PublishedReaderSnapshot>;
   const contents = parsePublishedReaderCache(candidate.contents);
   return contents && typeof candidate.hasCatalogSnapshot === 'boolean'
-    ? { contents, hasCatalogSnapshot: candidate.hasCatalogSnapshot } : undefined;
+    ? { contents: limitPublishedReaderBodies(contents), hasCatalogSnapshot: candidate.hasCatalogSnapshot } : undefined;
 }
 
 // Keep readiness alongside the data so that a confirmed empty result also survives navigation/restarts.
 // Contains only published reader data. Admin drafts and originals never enter this cache.
-export const usePublishedReaderCache = createPersistentState<PublishedReaderSnapshot>(
+const useStoredReaderCache = createPersistentState<PublishedReaderSnapshot>(
   'ziyara.published-reader.v1', { contents: [], hasCatalogSnapshot: false }, parsePublishedReaderSnapshot,
 );
+
+export function usePublishedReaderCache() {
+  const [snapshot, setStored, loaded] = useStoredReaderCache();
+  const setSnapshot = useCallback((update: Parameters<typeof setStored>[0]) => {
+    setStored((previous) => {
+      const next = typeof update === 'function' ? update(previous) : update;
+      return { ...next, contents: limitPublishedReaderBodies(next.contents) };
+    });
+  }, [setStored]);
+  return [snapshot, setSnapshot, loaded] as const;
+}
 
 export function useImportedContentCatalog() {
   const [snapshot, setSnapshot, cacheLoaded] = usePublishedReaderCache();
@@ -65,7 +97,7 @@ export function useImportedContentCatalog() {
       const next: ReligiousContent[] = [];
       for (let from = 0; ; from += 200) {
         const { data, error: readError } = await withSupabaseReadTimeout((signal) => supabase
-          .from('religious_contents').select('*').eq('is_published', true).eq('is_imported', true)
+          .from('religious_contents').select(religiousContentMetadataColumns).eq('is_published', true).eq('is_imported', true)
           .order('id').range(from, from + 199).abortSignal(signal));
         if (readError) throw readError;
         for (const row of data ?? []) {
@@ -74,13 +106,15 @@ export function useImportedContentCatalog() {
         }
         if ((data?.length ?? 0) < 200) break;
       }
-      if (sequence.current === request) setSnapshot((previous) => ({
-        contents: next.map((item) => {
-          const cached = previous.contents.find((p) => p.id === item.id && p.updatedAt === item.updatedAt);
-          return cached ? { ...item, paragraphs: cached.paragraphs } : item;
-        }),
-        hasCatalogSnapshot: true,
-      }));
+      if (sequence.current === request) setSnapshot((previous) => {
+        const remaining = new Map(next.map((item) => [item.id, item]));
+        const retained = previous.contents.flatMap((cached) => {
+          const item = remaining.get(cached.id);
+          remaining.delete(cached.id);
+          return item ? [cached.updatedAt === item.updatedAt ? cached : item] : [];
+        });
+        return { contents: [...retained, ...remaining.values()], hasCatalogSnapshot: true };
+      });
     } catch (cause) {
       if (sequence.current === request) setError(getOriginalErrorMessage(cause));
     } finally {

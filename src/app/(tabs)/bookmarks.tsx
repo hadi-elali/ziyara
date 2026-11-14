@@ -7,7 +7,7 @@ import { Card } from "@/components/ui/card";
 import { Screen } from "@/components/ui/screen";
 import { Section } from "@/components/ui/section";
 import { ThemedText } from "@/components/themed-text";
-import { getPlaceBySlug } from "@/data/places";
+import { usePlaceCatalog } from "@/features/places/place-catalog";
 import {
   getReligiousContentBySlug,
 } from "@/data/religiousContent";
@@ -45,6 +45,7 @@ function isBookmarkItem(item: BookmarkItem | null): item is BookmarkItem {
 }
 
 export default function BookmarksScreen() {
+  const { places } = usePlaceCatalog();
   const { bookmarks, clearBookmarks } = useBookmarks();
   const { language, t } = useI18n();
   const { contents, error, refresh } = useImportedContentCatalog();
@@ -66,7 +67,7 @@ export default function BookmarksScreen() {
     .map<BookmarkItem | null>((bookmark) => {
       const [kind, slug] = bookmark.split(":");
       if (kind === "place") {
-        const rawPlace = getPlaceBySlug(slug);
+        const rawPlace = places.find((place) => place.slug === slug);
         const place = rawPlace ? localizePlace(rawPlace, language) : undefined;
         return place
           ? {

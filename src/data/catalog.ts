@@ -1,4 +1,4 @@
-import type { ReligiousContent, VerificationStatus } from '@/domain/types';
+import type { Place, ReligiousContent, VerificationStatus } from '@/domain/types';
 import { allPlaces } from '@/data/places';
 import { recommendedActs } from '@/data/recommendedActs';
 import { religiousContent } from '@/data/religiousContent';
@@ -61,10 +61,11 @@ export function searchCatalog(
   filter: SearchFilter,
   language: Language = 'de',
   importedContents: ReligiousContent[] = [],
+  places: Place[] = allPlaces,
 ): SearchResult[] {
   const placeResults =
     filter === 'all' || filter === 'places'
-      ? allPlaces
+      ? places
           .map((place) => localizePlace(place, language))
           .filter((place) =>
             matches(query, [
@@ -96,7 +97,7 @@ export function searchCatalog(
           .filter((content) =>
             matches(query, [
               content.title,
-              ...allPlaces.filter((place) => content.placeIds?.includes(place.id)).flatMap((place) => [place.name, place.city]),
+              ...places.filter((place) => content.placeIds?.includes(place.id)).flatMap((place) => [place.name, place.city]),
               ...(content.sources ?? []).flatMap((source) => [source.title, source.url ?? '']),
               ...content.paragraphs.flatMap((paragraph) => [
                 paragraph.arabic,

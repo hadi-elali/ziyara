@@ -61,6 +61,8 @@ describe('protected navigation', () => {
     expect(getProtectedReturnRoute('https://example.com')).toBe('/');
     expect(getProtectedReturnRoute('//example.com')).toBe('/');
     expect(adminSectionRoute('users')).toBe('/admin/users');
+    expect(adminSectionRoute('shrines')).toBe('/admin/shrines');
+    expect(getProtectedReturnRoute('/admin/shrines')).toBe('/admin/shrines');
     expect(getProtectedReturnRoute('/admin/users')).toBe('/admin/users');
     expect(getProtectedReturnRoute('/admin/unknown')).toBe('/');
   });

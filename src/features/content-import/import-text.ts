@@ -26,16 +26,17 @@ const hasArabic = (text: string) => /\p{Script=Arabic}/u.test(text);
 const isArabic = (text: string) => hasArabic(text) && !/\p{Script=Latin}/u.test(text);
 const appendLine = (before: string, line: string) => before ? `${before}\n${line}` : line;
 
-/** Plain sources use Arabic, transliteration and English on successive lines.
+/** Plain sources use Arabic, transliteration and a translation on successive lines.
  * Explicit italic transliteration in existing Markdown sources remains supported.
  * Text outside that sequence stays visible and requires an explicit decision.
  */
-export function importMixedText(raw: string): ImportResult {
+export function importMixedText(raw: string, translationLanguage: 'de' | 'en' = 'en'): ImportResult {
   const paragraphs: TextParagraph[] = [];
   const issues: ImportIssue[] = [];
   const plainTransliterations = new Set<TextParagraph>();
   let current: TextParagraph | undefined;
   let separated = false;
+  const translation = translationLanguage === 'de' ? 'translation_de' : 'translation_en';
 
   for (const originalLine of normalizeImportedText(raw).split('\n')) {
     const line = originalLine.trim();
@@ -51,16 +52,16 @@ export function importMixedText(raw: string): ImportResult {
         issues.push({ index: paragraphs.length - 1, reason: 'unassigned' });
       }
       current.transliteration = italic[1].trim();
-      if (italic[2]) current.translation_en = appendLine(current.translation_en ?? '', italic[2]);
+      if (italic[2]) current[translation] = appendLine(current[translation] ?? '', italic[2]);
     } else if (heading || /^>\s?/.test(body)) {
       const block = emptyParagraph(heading ? 'heading' : 'note');
       const text = body.replace(/^>\s?/, '');
       if (isArabic(text)) block.arabic = text;
-      else block.translation_en = text;
+      else block[translation] = text;
       paragraphs.push(block);
       current = undefined;
     } else if (isArabic(body)) {
-      if (!current || current.kind !== 'text' || current.transliteration || current.translation_en || separated) {
+      if (!current || current.kind !== 'text' || current.transliteration || current[translation] || separated) {
         current = emptyParagraph();
         paragraphs.push(current);
       }
@@ -69,11 +70,11 @@ export function importMixedText(raw: string): ImportResult {
       current.transliteration = body;
       plainTransliterations.add(current);
     } else if (current?.kind === 'text' && current.arabic && current.transliteration && !separated) {
-      current.translation_en = appendLine(current.translation_en ?? '', body);
+      current[translation] = appendLine(current[translation] ?? '', body);
     } else {
       // Prose outside a text section's line sequence needs an explicit assignment.
       current = emptyParagraph('note');
-      current.translation_en = body;
+      current[translation] = body;
       paragraphs.push(current);
       issues.push({ index: paragraphs.length - 1, reason: 'unassigned' });
     }
@@ -83,7 +84,7 @@ export function importMixedText(raw: string): ImportResult {
   paragraphs.forEach((paragraph, index) => {
     if (paragraph.kind === 'text' && paragraph.arabic && !paragraph.transliteration) {
       issues.push({ index, reason: 'missingTransliteration' });
-    } else if (plainTransliterations.has(paragraph) && !paragraph.translation_en?.trim()) {
+    } else if (plainTransliterations.has(paragraph) && !paragraph[translation]?.trim()) {
       issues.push({ index, reason: 'missingTranslation' });
     }
   });

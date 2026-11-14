@@ -19,7 +19,7 @@ import { Screen } from "@/components/ui/screen";
 import { Section } from "@/components/ui/section";
 import { SymbolIcon } from "@/components/ui/symbol-icon";
 import { ThemedText } from "@/components/themed-text";
-import { getPlaceBySlug } from "@/data/places";
+import { usePlaceCatalog } from "@/features/places/place-catalog";
 import { getRecommendedActsForPlace } from "@/data/recommendedActs";
 import type { PlaceImage } from "@/domain/types";
 import { useI18n } from "@/features/i18n/i18n";
@@ -216,7 +216,8 @@ function PlaceImageCarousel({ images }: PlaceImageCarouselProps) {
 export default function PlaceDetailScreen() {
   const params = useLocalSearchParams<{ slug?: string | string[] }>();
   const slug = singleRouteParam(params.slug);
-  const rawPlace = getPlaceBySlug(slug);
+  const { places, isLoading, error, refresh } = usePlaceCatalog();
+  const rawPlace = places.find((place) => place.slug === slug);
   const { isBookmarked, toggleBookmark } = useBookmarks();
   const { language, t } = useI18n();
   const place = rawPlace ? localizePlace(rawPlace, language) : undefined;
@@ -224,7 +225,8 @@ export default function PlaceDetailScreen() {
   if (!place) {
     return (
       <Screen>
-        <ThemedText type="heading">{t("place.notFound")}</ThemedText>
+        <ThemedText type="heading">{isLoading ? t("shrines.loading") : error ? t("shrines.loadError") : t("place.notFound")}</ThemedText>
+        {error ? <Button label={t("shrines.retry")} variant="secondary" onPress={() => void refresh()} /> : null}
         <Button
           icon="map"
           label={t("common.toMap")}
@@ -278,6 +280,7 @@ export default function PlaceDetailScreen() {
           </ThemedText>
         ) : null}
         <PlaceImageCarousel images={place.images} />
+        {place.sourceUrl ? <Button label={t("shrines.source")} variant="ghost" onPress={() => void Linking.openURL(place.sourceUrl!).catch(() => undefined)} /> : null}
       </Section>
 
       <PlaceRecommendedActs key={place.id} placeId={place.id}>

@@ -2,7 +2,6 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 
 import { getReligiousContentBySlug } from '@/data/religiousContent';
 import type { ReligiousContent } from '@/domain/types';
-import type { ReligiousTextParagraphRecord } from '@/domain/database';
 import { supabase } from '@/features/auth/supabase';
 import {
   getOriginalErrorMessage,
@@ -10,41 +9,42 @@ import {
   type SupabaseReadFailureKind,
   withSupabaseReadTimeout,
 } from '@/features/network/supabase-read';
-import { mapReligiousContentRows } from '@/features/reader/religious-content-mapping';
+import { mapReligiousContentDocument, religiousContentMetadataColumns } from '@/features/reader/religious-content-mapping';
 import { usePublishedReaderCache } from './imported-content-catalog';
 
 export async function loadPublishedReligiousContent(slug: string) {
-  const { data: content, error: contentError } = await withSupabaseReadTimeout((signal) =>
-    supabase
-      .from('religious_contents')
-      .select(
-        '*',
-      )
-      .eq('slug', slug)
-      .eq('is_published', true)
-      .abortSignal(signal)
-      .maybeSingle(),
-  );
+  // Imported documents already have exact blocks; avoid transferring body too.
+  // Retry once if a plain body's version changes between these two reads.
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    const { data: content, error: contentError } = await withSupabaseReadTimeout((signal) =>
+      supabase
+        .from('religious_contents')
+        .select(
+          `${religiousContentMetadataColumns},reader_blocks,translation_language`,
+        )
+        .eq('slug', slug)
+        .eq('is_published', true)
+        .abortSignal(signal)
+        .maybeSingle(),
+    );
 
-  if (contentError) {
-    throw contentError;
+    if (contentError) {
+      throw contentError;
+    }
+
+    if (!content) {
+      return undefined;
+    }
+
+    if (content.reader_blocks != null) return mapReligiousContentDocument(content);
+
+    const { data: body, error: bodyError } = await withSupabaseReadTimeout((signal) => supabase
+      .from('religious_contents').select('body').eq('id', content.id)
+      .eq('updated_at', content.updated_at).eq('is_published', true).abortSignal(signal).maybeSingle());
+    if (bodyError) throw bodyError;
+    if (body) return mapReligiousContentDocument({ ...content, body: body.body });
   }
-
-  if (!content) {
-    return undefined;
-  }
-
-  const paragraphs: ReligiousTextParagraphRecord[] = [];
-  for (let from = 0; ; from += 500) {
-    const { data: page, error } = await withSupabaseReadTimeout((signal) => supabase
-      .from('religious_text_paragraphs').select('*').eq('content_id', content.id)
-      .order('position').range(from, from + 499).abortSignal(signal));
-    if (error) throw error;
-    paragraphs.push(...page ?? []);
-    if ((page?.length ?? 0) < 500) break;
-  }
-
-  return mapReligiousContentRows(content, paragraphs);
+  throw new Error('Der Text wurde während des Ladens geändert. Bitte erneut laden.');
 }
 
 type RemoteContentState = {

@@ -1,7 +1,8 @@
 import * as Clipboard from 'expo-clipboard';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ActivityIndicator, FlatList, StyleSheet, View, type ListRenderItemInfo } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { SourceReferenceList } from '@/components/source-reference-list';
 import { Button } from '@/components/ui/button';
@@ -15,13 +16,14 @@ import {
 } from '@/features/i18n/localizedData';
 import { singleRouteParam } from '@/features/navigation/routes';
 import { ReaderPreferenceControls } from '@/features/reader/ReaderPreferenceControls';
-import { SegmentedReligiousText } from '@/features/reader/SegmentedReligiousText';
-import { formatVisibleParagraphs } from '@/features/reader/religious-content-format';
+import { ReligiousParagraph } from '@/features/reader/SegmentedReligiousText';
+import { formatVisibleParagraphs, visibleReaderParagraphs } from '@/features/reader/religious-content-format';
 import { useReligiousContent } from '@/features/reader/religious-content-source';
 import { useBookmarks } from '@/features/storage/useBookmarks';
 import { useReaderPreferences } from '@/features/storage/useReaderPreferences';
 import { useReadingPosition } from '@/features/storage/useReadingPosition';
-import { Spacing } from '@/constants/theme';
+import { MaxContentWidth, Spacing } from '@/constants/theme';
+import type { TextParagraph } from '@/domain/types';
 import { useTheme } from '@/hooks/use-theme';
 
 export default function ReaderScreen() {
@@ -34,8 +36,11 @@ export default function ReaderScreen() {
   const { language, t } = useI18n();
   const theme = useTheme();
   const [showDisplaySettings, setShowDisplaySettings] = useState(false);
-  const content = rawContent ? localizeReligiousContent(rawContent, language) : undefined;
-  const scrollViewRef = useRef<ScrollView>(null);
+  const content = useMemo(() => rawContent ? localizeReligiousContent(rawContent, language) : undefined, [rawContent, language]);
+  const visibleParagraphs = useMemo(() => visibleReaderParagraphs(content?.paragraphs ?? [], preferences), [content, preferences]);
+  const renderParagraph = useCallback(({ item }: ListRenderItemInfo<TextParagraph>) =>
+    <ReligiousParagraph paragraph={item} preferences={preferences} />, [preferences]);
+  const scrollViewRef = useRef<FlatList<TextParagraph>>(null);
   const restoredSlugRef = useRef<string | null>(null);
   const initialReadingPosition = content ? (positions[content.slug] ?? 0) : 0;
 
@@ -47,7 +52,7 @@ export default function ReaderScreen() {
     const slugToRestore = content.slug;
     const restoreTimeout = setTimeout(() => {
       restoredSlugRef.current = slugToRestore;
-      scrollViewRef.current?.scrollTo({ animated: false, y: initialReadingPosition });
+      scrollViewRef.current?.scrollToOffset({ animated: false, offset: initialReadingPosition });
     }, 0);
 
     return () => clearTimeout(restoreTimeout);
@@ -86,105 +91,135 @@ export default function ReaderScreen() {
   const bookmarkKey = `content:${content.slug}`;
   const sources = content.sources ?? localizeSourceReferences(getSourceReferencesByIds(content.sourceReferences), language);
   const sourceText = sources.map((source) => source.title).join('\n');
-  const visibleParagraphText = formatVisibleParagraphs(content.paragraphs, preferences);
-  const readerText = [
-    content.title,
-    visibleParagraphText,
-    content.notes,
-    sourceText ? `${t('reader.sourcesShareTitle')}\n${sourceText}` : undefined,
-  ]
-    .filter(Boolean)
-    .join('\n\n');
+  const copyText = () => {
+    const readerText = [
+      content.title,
+      formatVisibleParagraphs(content.paragraphs, preferences),
+      content.notes,
+      sourceText ? `${t('reader.sourcesShareTitle')}\n${sourceText}` : undefined,
+    ]
+      .filter(Boolean)
+      .join('\n\n');
+    void Clipboard.setStringAsync(readerText).catch(() => undefined);
+  };
 
   return (
-    <Screen
-      contentStyle={styles.content}
-      safeAreaEdges={['right', 'bottom', 'left']}
-      scrollViewRef={scrollViewRef}
-      onContentSizeChange={() => {
-        if (!positionsLoaded || restoredSlugRef.current === content.slug) {
-          return;
-        }
-
-        restoredSlugRef.current = content.slug;
-        scrollViewRef.current?.scrollTo({
-          animated: false,
-          y: positions[content.slug] ?? 0,
-        });
-      }}
-      onScroll={(event) => {
-        if (restoredSlugRef.current === content.slug) {
-          saveReadingPosition(content.slug, event.nativeEvent.contentOffset.y);
-        }
-      }}>
+    <SafeAreaView edges={['right', 'bottom', 'left']} style={[styles.screen, { backgroundColor: theme.background }]}>
       <Stack.Screen options={{ title: content.title }} />
+      <FlatList
+        key={content.slug}
+        ref={scrollViewRef}
+        data={visibleParagraphs}
+        renderItem={renderParagraph}
+        keyExtractor={paragraphKey}
+        contentContainerStyle={styles.content}
+        ItemSeparatorComponent={ParagraphSeparator}
+        initialNumToRender={6}
+        maxToRenderPerBatch={6}
+        windowSize={7}
+        removeClippedSubviews={false}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+        scrollEventThrottle={500}
+        ListEmptyComponent={<ThemedText themeColor="textSecondary">{t('reader.noVisibleText')}</ThemedText>}
+        onContentSizeChange={() => {
+          if (!positionsLoaded || restoredSlugRef.current === content.slug) {
+            return;
+          }
 
-      <View
-        style={[
-          styles.actions,
-          { backgroundColor: theme.surface, borderColor: theme.border },
-        ]}>
-        <Button
-          icon="bookmark"
-          label={isBookmarked(bookmarkKey) ? t('common.saved') : t('common.save')}
-          onPress={() => toggleBookmark(bookmarkKey)}
-          style={styles.actionButton}
-          variant={isBookmarked(bookmarkKey) ? 'primary' : 'ghost'}
-        />
-        <Button
-          icon="copy"
-          label={t('reader.copy')}
-          onPress={() => void Clipboard.setStringAsync(readerText).catch(() => undefined)}
-          style={styles.actionButton}
-          variant="ghost"
-        />
-        <Button
-          accessibilityState={{ expanded: showDisplaySettings }}
-          icon="settings"
-          label={t('reader.displaySettings')}
-          onPress={() => setShowDisplaySettings((isVisible) => !isVisible)}
-          style={styles.actionButton}
-          variant={showDisplaySettings ? 'primary' : 'ghost'}
-        />
-      </View>
-
-      {showDisplaySettings ? (
-        <View style={styles.settingsSection}>
-          <ThemedText type="heading">{t('reader.displaySettings')}</ThemedText>
-          <ReaderPreferenceControls />
-        </View>
-      ) : null}
-
-      <View style={styles.textSection}>
-        <SegmentedReligiousText paragraphs={content.paragraphs} preferences={preferences} />
-      </View>
-
-      <View
-        style={[
-          styles.infoCard,
-          { backgroundColor: theme.surface, borderColor: theme.border },
-        ]}>
-        {content.notes.trim() ? <>
-          <View style={styles.infoSection}>
-            <ThemedText type="heading">{t('reader.notes')}</ThemedText>
-            <ThemedText themeColor="textSecondary">{content.notes}</ThemedText>
+          restoredSlugRef.current = content.slug;
+          scrollViewRef.current?.scrollToOffset({
+            animated: false,
+            offset: positions[content.slug] ?? 0,
+          });
+        }}
+        onScroll={(event) => {
+          if (restoredSlugRef.current === content.slug) {
+            saveReadingPosition(content.slug, event.nativeEvent.contentOffset.y);
+          }
+        }}
+        ListHeaderComponent={<View style={styles.header}>
+          <View
+            style={[
+              styles.actions,
+              { backgroundColor: theme.surface, borderColor: theme.border },
+            ]}>
+            <Button
+              icon="bookmark"
+              label={isBookmarked(bookmarkKey) ? t('common.saved') : t('common.save')}
+              onPress={() => toggleBookmark(bookmarkKey)}
+              style={styles.actionButton}
+              variant={isBookmarked(bookmarkKey) ? 'primary' : 'ghost'}
+            />
+            <Button
+              icon="copy"
+              label={t('reader.copy')}
+              onPress={copyText}
+              style={styles.actionButton}
+              variant="ghost"
+            />
+            <Button
+              accessibilityState={{ expanded: showDisplaySettings }}
+              icon="settings"
+              label={t('reader.displaySettings')}
+              onPress={() => setShowDisplaySettings((isVisible) => !isVisible)}
+              style={styles.actionButton}
+              variant={showDisplaySettings ? 'primary' : 'ghost'}
+            />
           </View>
-          <View style={[styles.divider, { backgroundColor: theme.border }]} />
-        </> : null}
-        <View style={styles.infoSection}>
-          <ThemedText type="heading">{t('reader.sources')}</ThemedText>
-          <SourceReferenceList showLastChecked={false} showUrl={false} sources={sources} />
-        </View>
-      </View>
-    </Screen>
+
+          {showDisplaySettings ? (
+            <View style={styles.settingsSection}>
+              <ThemedText type="heading">{t('reader.displaySettings')}</ThemedText>
+              <ReaderPreferenceControls />
+            </View>
+          ) : null}
+        </View>}
+        ListFooterComponent={
+          <View
+            style={[
+              styles.infoCard,
+              { backgroundColor: theme.surface, borderColor: theme.border },
+            ]}>
+            {content.notes.trim() ? <>
+              <View style={styles.infoSection}>
+                <ThemedText type="heading">{t('reader.notes')}</ThemedText>
+                <ThemedText themeColor="textSecondary">{content.notes}</ThemedText>
+              </View>
+              <View style={[styles.divider, { backgroundColor: theme.border }]} />
+            </> : null}
+            <View style={styles.infoSection}>
+              <ThemedText type="heading">{t('reader.sources')}</ThemedText>
+              <SourceReferenceList showLastChecked={false} showUrl={false} sources={sources} />
+            </View>
+          </View>
+        }
+        ListFooterComponentStyle={styles.footer}
+      />
+    </SafeAreaView>
   );
 }
 
+function ParagraphSeparator() {
+  return <View style={styles.separator} />;
+}
+
+function paragraphKey(_paragraph: TextParagraph, index: number) {
+  return String(index);
+}
+
 const styles = StyleSheet.create({
+  screen: { flex: 1 },
   content: {
-    gap: Spacing.four,
+    alignSelf: 'center',
+    maxWidth: MaxContentWidth,
+    padding: Spacing.three,
     paddingTop: Spacing.two,
+    width: '100%',
   },
+  header: { gap: Spacing.four, marginBottom: Spacing.four },
+  footer: { marginTop: Spacing.four },
+  separator: { height: Spacing.three },
   actions: {
     alignItems: 'center',
     borderRadius: 14,
@@ -198,9 +233,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.one,
   },
   settingsSection: {
-    gap: Spacing.three,
-  },
-  textSection: {
     gap: Spacing.three,
   },
   infoCard: {

@@ -848,7 +848,7 @@ export function formatPlaceLocation(place: Place, language: Language, includeCou
 }
 
 export function localizePlace(place: Place, language: Language): Place {
-  if (language === 'de') {
+  if (language === 'de' || place.isRemote) {
     return place;
   }
 

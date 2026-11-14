@@ -5,6 +5,16 @@ import { defaultReaderPreferences, parseReaderPreferences } from '@/features/sto
 
 // Synthetic language samples, not devotional content.
 describe('full-text reader import', () => {
+  it('assigns German translations and prose to the selected language without guessing', () => {
+    const result = importMixedText('# Überschrift\nنص تجريبي أول\n*latin one*\nDeutscher Text\n\nنص تجريبي ثان\nlatin two\nZweiter Text\n> Hinweis', 'de');
+    expect(result.issues).toEqual([]);
+    expect(result.paragraphs).toMatchObject([
+      { kind: 'heading', translation_de: 'Überschrift', translation_en: '' },
+      { arabic: 'نص تجريبي أول', transliteration: 'latin one', translation_de: 'Deutscher Text', translation_en: '' },
+      { arabic: 'نص تجريبي ثان', transliteration: 'latin two', translation_de: 'Zweiter Text', translation_en: '' },
+      { kind: 'note', translation_de: 'Hinweis', translation_en: '' },
+    ]);
+  });
   it('imports complete unformatted three-line sections with ordinary blank lines between them', () => {
     const samples = [
       { arabic: 'نص تجريبي أول', transliteration: "latin 'one", translation_en: 'First English sample?' },

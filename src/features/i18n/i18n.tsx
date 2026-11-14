@@ -6,6 +6,7 @@ import {
 } from "react";
 
 import { contentImportMessages } from '@/features/content-import/messages';
+import { shrineMessages } from '@/features/places/shrine-messages';
 
 import { createPersistentState } from "@/features/storage/persistentState";
 
@@ -44,6 +45,7 @@ const dictionaries: Record<Language, Record<string, string>> = {
     "labels.readerText": "Lesetext",
     "labels.recommendedAct": "Empfohlene Handlung",
     ...contentImportMessages.de,
+    ...shrineMessages.de,
     "homeTour.program.title": "Dein Tagesprogramm",
     "homeTour.program.body": "Öffne auf Home „Gesamtes Programm ansehen“, um heute und alle veröffentlichten kommenden Tage zu sehen.",
     "homeTour.program.feature1": "Tagesübersicht: Die Programme sind nach Datum gegliedert. Der heutige Tag ist markiert.",
@@ -1605,6 +1607,7 @@ const dictionaries: Record<Language, Record<string, string>> = {
     "labels.readerText": "Reader text",
     "labels.recommendedAct": "Recommended act",
     ...contentImportMessages.en,
+    ...shrineMessages.en,
     "homeTour.program.title": "Your daily program",
     "homeTour.program.body": "Tap “View full program” on Home to see today and all published upcoming days.",
     "homeTour.program.feature1": "Daily overview: Programs are organized by date. Today is highlighted.",
@@ -3131,6 +3134,7 @@ const dictionaries: Record<Language, Record<string, string>> = {
     "labels.readerText": "نص للقراءة",
     "labels.recommendedAct": "عمل موصى به",
     ...contentImportMessages.ar,
+    ...shrineMessages.ar,
     "homeTour.program.title": "برنامجك اليومي",
     "homeTour.program.body": "اضغط على عرض البرنامج الكامل في الرئيسية لرؤية اليوم وجميع الأيام القادمة المنشورة.",
     "homeTour.program.feature1": "نظرة يومية: البرامج مرتبة حسب التاريخ، واليوم الحالي مميز.",

@@ -97,6 +97,8 @@ export type PlaceImage = {
 };
 
 export type Place = {
+  isRemote?: boolean;
+  sourceUrl?: string;
   id: string;
   slug: string;
   name: string;

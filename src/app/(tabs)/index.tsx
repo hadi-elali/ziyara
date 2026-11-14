@@ -6,7 +6,7 @@ import { Screen } from "@/components/ui/screen";
 import { Section } from "@/components/ui/section";
 import { ThemedText } from "@/components/themed-text";
 import { Colors, Spacing } from "@/constants/theme";
-import { allPlaces } from "@/data/places";
+import { usePlaceCatalog } from "@/features/places/place-catalog";
 import type { Place } from "@/domain/types";
 import { useAuth } from "@/features/auth/auth-context";
 import { useBusManagement } from "@/features/bus-management/bus-management-context";
@@ -41,6 +41,7 @@ function isPlace(place: Place | undefined): place is Place {
 }
 
 export default function HomeScreen() {
+  const { places: allPlaces } = usePlaceCatalog();
   const theme = useTheme();
   const { language, t } = useI18n();
   const { isAdmin, profile, session } = useAuth();
@@ -75,7 +76,7 @@ export default function HomeScreen() {
     .map((slug) => allPlaces.find((place) => place.slug === slug))
     .filter(isPlace)
     .map((place) => localizePlace(place, language));
-  const cities = ["Kadhimayn", "Samarra", "Balad", "Karbala", "Najaf", "Kufa"];
+  const cities = [...new Set(["Kadhimayn", "Samarra", "Balad", "Karbala", "Najaf", "Kufa", ...allPlaces.map((place) => place.city)])];
 
   return (
     <>

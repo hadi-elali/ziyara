@@ -3,6 +3,8 @@ import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 
 import { Button } from '@/components/ui/button';
 import type { TripNavigationDestination } from '@/domain/database';
+import type { Place } from '@/domain/types';
+import { mapShrinePlace } from '@/features/places/shrine-data';
 import { MapCanvas } from '@/features/map/MapCanvas';
 import { MapExperience } from '@/features/map/MapScreen';
 import { openNavigation } from '@/features/places/openNavigation';
@@ -13,11 +15,13 @@ const destination: TripNavigationDestination = {
   trip_id: null, updated_at: '',
 };
 const mockGuidance = { navigationDestinations: [destination] };
+let mockPlaces: Place[] = [];
 jest.mock('@/features/trip-guidance/trip-guidance-context', () => ({ useTripGuidance: () => mockGuidance }));
 jest.mock('@/features/map/MapCanvas', () => ({ MapCanvas: () => null }));
 jest.mock('expo-location', () => ({ getForegroundPermissionsAsync: jest.fn(async () => ({ status: 'undetermined' })) }));
 jest.mock('expo-router', () => ({ router: { push: jest.fn() }, useFocusEffect: jest.fn() }));
 jest.mock('@/data/places', () => ({ allPlaces: [] }));
+jest.mock('@/features/places/place-catalog', () => ({ usePlaceCatalog: () => ({ places: mockPlaces }) }));
 jest.mock('@/features/i18n/i18n', () => ({ useI18n: () => ({ language: 'de', t: (key: string) => key }) }));
 jest.mock('@/features/places/openNavigation', () => ({ openNavigation: jest.fn() }));
 jest.mock('@/hooks/use-theme', () => ({ useTheme: () => ({ accent: '#127456' }) }));
@@ -39,6 +43,7 @@ describe('Kartenauswahl bei Reisezieländerungen', () => {
   beforeEach(async () => {
     jest.clearAllMocks();
     mockGuidance.navigationDestinations = [destination];
+    mockPlaces = [];
     await act(async () => { renderer = create(<MapExperience />); });
     await act(async () => { renderer.root.findByType(MapCanvas).props.onPointPress('destination:7'); });
     expect(navigationButtons()).toHaveLength(1);
@@ -59,5 +64,21 @@ describe('Kartenauswahl bei Reisezieländerungen', () => {
     await act(async () => { renderer.update(<MapExperience />); });
     await act(async () => { navigationButtons()[0].props.onPress(); });
     expect(openNavigation).toHaveBeenCalledWith(updated);
+  });
+
+  it('ergänzt neue Schreine als auswählbare Kartenpunkte mit ihren gespeicherten Koordinaten', async () => {
+    const place = mapShrinePlace({
+      id: 'custom-map-12345678', slug: 'schrein-custom-map-12345678', name: 'Synthetic shrine', city: 'Teststadt',
+      province: '', description: '', latitude: 32.4, longitude: 44.1, source_url: '', image_url: '',
+      verification_status: 'needs_review', created_at: '2026-11-13',
+    });
+    mockPlaces = [place];
+    await act(async () => { renderer.update(<MapExperience />); });
+    expect(renderer.root.findByType(MapCanvas).props.points).toContainEqual(expect.objectContaining({
+      id: `place:${place.id}`, coordinate: { latitude: 32.4, longitude: 44.1 }, title: place.name,
+    }));
+    await act(async () => { renderer.root.findByType(MapCanvas).props.onPointPress(`place:${place.id}`); });
+    await act(async () => { navigationButtons()[0].props.onPress(); });
+    expect(openNavigation).toHaveBeenCalledWith(place);
   });
 });

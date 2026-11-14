@@ -18,7 +18,7 @@ import { Button } from "@/components/ui/button";
 import { SymbolIcon } from "@/components/ui/symbol-icon";
 import { ThemedText } from "@/components/themed-text";
 import { Spacing } from "@/constants/theme";
-import { allPlaces } from "@/data/places";
+import { usePlaceCatalog } from "@/features/places/place-catalog";
 import type { TripNavigationDestination } from "@/domain/database";
 import type { Place } from "@/domain/types";
 import { useI18n } from "@/features/i18n/i18n";
@@ -37,6 +37,7 @@ import { IRAQ_REGION, type MapPoint } from "./map-types";
 type LocationStatus = "idle" | "loading" | "granted" | "denied" | "error";
 
 export function MapExperience() {
+  const { places: allPlaces } = usePlaceCatalog();
   const theme = useTheme();
   const { language, t } = useI18n();
   const { navigationDestinations } = useTripGuidance();
@@ -192,7 +193,7 @@ export function MapExperience() {
       : [];
 
     return [...placePoints, ...destinationPoints, ...userPoint];
-  }, [language, navigationDestinations, t, theme.accent, theme.danger, theme.warning, userLocation]);
+  }, [allPlaces, language, navigationDestinations, t, theme.accent, theme.danger, theme.warning, userLocation]);
 
   const handlePointPress = useCallback(
     (id: string) => {
@@ -213,7 +214,7 @@ export function MapExperience() {
         setSelectedDestinationId(destination.id);
       }
     },
-    [navigationDestinations],
+    [allPlaces, navigationDestinations],
   );
 
   return (

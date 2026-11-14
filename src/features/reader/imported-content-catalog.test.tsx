@@ -1,7 +1,7 @@
 import { afterEach, beforeAll, beforeEach, expect, it, jest } from '@jest/globals';
 import { useEffect } from 'react';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
-import { parsePublishedReaderCache, parsePublishedReaderSnapshot, useImportedContentCatalog, usePublishedReaderCache } from './imported-content-catalog';
+import { limitPublishedReaderBodies, parsePublishedReaderCache, parsePublishedReaderSnapshot, useImportedContentCatalog, usePublishedReaderCache } from './imported-content-catalog';
 import type { ReligiousContentRecord } from '@/domain/database';
 import type { ReligiousContent } from '@/domain/types';
 
@@ -126,4 +126,47 @@ it('caches a published import with its actual pending review status', async () =
   const parsed = parsePublishedReaderCache(latest.contents);
   expect(parsed?.[0]).toMatchObject({ isImported: true, verificationStatus: 'needs_review', contentPolicy: 'pending_rights_review' });
   expect(parsePublishedReaderCache(latest.contents.map((item) => ({ ...item, isImported: false })))).toBeUndefined();
+});
+
+function cachedDocument(id: string, text = 'English sample'): ReligiousContent {
+  return { id, slug: id, title: id, type: 'instruction', notes: '', language: 'English', version: '1',
+    isRemote: true, isImported: true, verificationStatus: 'needs_review', contentPolicy: 'pending_rights_review',
+    sourceReferences: ['synthetic'], placeIds: [],
+    paragraphs: [{ arabic: '', transliteration: '', translation_de: '', translation_en: text }] };
+}
+
+it('limits offline bodies while retaining older metadata and the newest opened text', () => {
+  const contents = Array.from({ length: 21 }, (_, i) => cachedDocument(`sample-${i}`));
+  const bounded = limitPublishedReaderBodies(contents);
+  expect(bounded).toHaveLength(21);
+  expect(bounded[0]).toMatchObject({ id: 'sample-0', title: 'sample-0', paragraphs: [] });
+  expect(bounded[20].paragraphs).toEqual(contents[20].paragraphs);
+  expect(contents[0].paragraphs).toHaveLength(1);
+});
+
+it('bounds total cached text and skips oversized bodies without evicting metadata', () => {
+  const contents = [cachedDocument('old', 'a'.repeat(300000)), cachedDocument('recent', 'b'.repeat(300000)),
+    cachedDocument('oversized', 'c'.repeat(600000))];
+  const bounded = limitPublishedReaderBodies(contents);
+  expect(bounded.map((p) => p.paragraphs.length)).toEqual([0, 1, 0]);
+  expect(bounded.map((p) => p.slug)).toEqual(['old', 'recent', 'oversized']);
+  expect(parsePublishedReaderSnapshot(contents)?.contents).toEqual(bounded);
+});
+
+it('preserves read recency across catalogue refreshes before evicting an older body', async () => {
+  const rows = Array.from({ length: 21 }, (_, i) => ({ ...row, id: `item-${i}`, slug: `item-${i}` }));
+  mockRead.mockResolvedValue({ data: rows, error: null });
+  await act(async () => { renderer = create(<Harness />); });
+  const oldest = latest.contents[0];
+  await act(async () => setCache((snapshot) => ({ ...snapshot,
+    contents: [...snapshot.contents.slice(1), oldest].map((item) => ({ ...item,
+      paragraphs: item.id === 'item-20' ? [] : cachedDocument(item.id).paragraphs })),
+  })));
+  await act(async () => latest.refresh());
+  await act(async () => setCache((snapshot) => ({ ...snapshot, contents: [
+    ...snapshot.contents.filter((p) => p.id !== 'item-20'),
+    { ...snapshot.contents.find((p) => p.id === 'item-20')!, paragraphs: cachedDocument('item-20').paragraphs },
+  ] })));
+  expect(latest.contents.find((p) => p.id === 'item-1')?.paragraphs).toEqual([]);
+  expect(latest.contents.find((p) => p.id === 'item-0')?.paragraphs).toHaveLength(1);
 });

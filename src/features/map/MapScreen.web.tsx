@@ -9,7 +9,7 @@ import { Screen } from '@/components/ui/screen';
 import { Section } from '@/components/ui/section';
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
-import { allPlaces } from '@/data/places';
+import { usePlaceCatalog } from '@/features/places/place-catalog';
 import { useI18n } from '@/features/i18n/i18n';
 import {
   formatPlaceLocation,
@@ -46,6 +46,7 @@ function positionFor({ latitude, longitude }: Coordinates) {
 }
 
 export function MapExperience() {
+  const { places: allPlaces } = usePlaceCatalog();
   const theme = useTheme();
   const { language, t } = useI18n();
   const { navigationDestinations } = useTripGuidance();

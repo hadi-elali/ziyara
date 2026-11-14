@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Screen } from '@/components/ui/screen';
 import { Spacing } from '@/constants/theme';
-import { allPlaces } from '@/data/places';
+import { usePlaceCatalog } from '@/features/places/place-catalog';
 import type { ReligiousContentRecord } from '@/domain/database';
 import type { TextParagraph } from '@/domain/types';
 import { useAuth } from '@/features/auth/auth-context';
@@ -26,8 +26,8 @@ import { getReaderDraftError, slugFromTitle } from './reader-draft-validation';
 const previewPreferences = { ...defaultReaderPreferences, translationLanguage: 'both' as const };
 const pageSize = 10;
 
-function importedSections(rawText: string) {
-  const imported = importMixedText(rawText);
+function importedSections(rawText: string, translationLanguage: 'de' | 'en') {
+  const imported = importMixedText(rawText, translationLanguage);
   return { paragraphs: imported.paragraphs, unresolved: [...new Set(imported.issues.map((issue) => issue.index))], parsedRaw: rawText };
 }
 
@@ -76,6 +76,7 @@ function Choice({ label, selected, disabled, onPress }: { label: string; selecte
 }
 
 export function AdminContentImportPanel() {
+  const { places: allPlaces } = usePlaceCatalog();
   const navigation = useNavigation();
   const { profile } = useAuth();
   const { t, language } = useI18n();
@@ -145,8 +146,9 @@ export function AdminContentImportPanel() {
   const importText = () => {
     if (!draft) return;
     const run = () => {
-      update(importedSections(draft.rawText));
+      update(importedSections(draft.rawText, draft.translationLanguage));
       setPage(0); setEditingBlock(null); setPreviewCollapsed(false);
+      setRawCollapsed(true); Keyboard.dismiss();
     };
     if (!hasPreview) run();
     else Alert.alert(t('contentImport.replaceTitle'), t('contentImport.replaceBody'), [
@@ -158,6 +160,7 @@ export function AdminContentImportPanel() {
     const paragraphs = [...draft.paragraphs]; paragraphs.splice(index, 0, emptyParagraph(kind));
     update({ paragraphs, unresolved: draft.unresolved.map((n) => n >= index ? n + 1 : n) });
     setPage(Math.floor(index / pageSize)); setEditingBlock(index);
+    setRawCollapsed(true); Keyboard.dismiss();
   };
   const changeBlock = (index: number, change: Partial<TextParagraph>) => {
     if (draft) update({ paragraphs: draft.paragraphs.map((p, i) => i === index ? { ...p, ...change } : p),
@@ -181,11 +184,12 @@ export function AdminContentImportPanel() {
     // Once created, the edited sections are authoritative. Only an explicit
     // re-import may replace them, even if later input events change the source.
     const needsImport = !hasPreview && Boolean(draft.rawText.trim());
-    const prepared = needsImport ? { ...draft, ...importedSections(draft.rawText) } : draft;
+    const prepared = needsImport ? { ...draft, ...importedSections(draft.rawText, draft.translationLanguage) } : draft;
     setMessage(null);
     if (needsImport) {
       update(prepared);
       setPage(0); setEditingBlock(null); setPreviewCollapsed(false);
+      setRawCollapsed(true); Keyboard.dismiss();
     }
     const issue = getReaderDraftError(prepared, publish);
     if (issue) {
@@ -238,6 +242,10 @@ export function AdminContentImportPanel() {
         onPress={() => update({ placeIds: draft.placeIds.includes(p.id) ? draft.placeIds.filter((id) => id !== p.id) : [...draft.placeIds, p.id] })} />)}
       <Field label={t('contentImport.sourceUrl')} value={draft.sourceUrl} disabled={busy} ltr onChange={(sourceUrl) => update({ sourceUrl })} />
       <ThemedText type="small" themeColor="textSecondary">{t('contentImport.rawHelp')}</ThemedText>
+      <ThemedText type="smallBold">{t('contentImport.translationLanguage')}</ThemedText>
+      <View style={styles.actions}>{(['en', 'de'] as const).map((translationLanguage) => <Choice key={translationLanguage}
+        label={t(`contentImport.${translationLanguage}`)} selected={draft.translationLanguage === translationLanguage} disabled={busy}
+        onPress={() => update({ translationLanguage })} />)}</View>
       <Button label={t(rawCollapsed ? 'contentImport.expandRaw' : 'contentImport.collapseRaw')}
         variant="ghost" disabled={busy} accessibilityState={{ expanded: !rawCollapsed }} onPress={() => setRawCollapsed(!rawCollapsed)} />
       {!rawCollapsed ? <Field label={t('contentImport.raw')} value={draft.rawText} disabled={busy} multiline maxLength={2000000} onChange={(rawText) => update({ rawText })} /> : null}
@@ -258,7 +266,10 @@ export function AdminContentImportPanel() {
           <ThemedText type="smallBold">{t('contentImport.block', { number: index + 1 })}</ThemedText>
           {needsReview ? <ThemedText themeColor="warning">{t('contentImport.reviewBlock')}</ThemedText> : null}
           <SegmentedReligiousText paragraphs={[paragraph]} preferences={previewPreferences} />
-          <Button label={t('contentImport.edit')} variant="secondary" disabled={busy} onPress={() => setEditingBlock(editingBlock === index ? null : index)} />
+          <View style={styles.actions}>
+            <Button label={t('contentImport.edit')} variant="secondary" disabled={busy} onPress={() => setEditingBlock(editingBlock === index ? null : index)} />
+            <Button label={t('contentImport.remove')} icon="trash" variant="danger" disabled={busy} onPress={() => remove(index)} />
+          </View>
           {editingBlock === index ? <View style={styles.block}>
             <View style={styles.actions}>{(['text', 'introduction', 'heading', 'note'] as const).map((kind) => <Choice key={kind}
               label={t(`contentImport.kind.${kind}`)} selected={(paragraph.kind ?? 'text') === kind} disabled={busy}
@@ -269,7 +280,6 @@ export function AdminContentImportPanel() {
             <View style={styles.actions}>
               <Button label={t('contentImport.up')} variant="ghost" disabled={busy || index === 0} onPress={() => move(index, -1)} />
               <Button label={t('contentImport.down')} variant="ghost" disabled={busy || index === draft.paragraphs.length - 1} onPress={() => move(index, 1)} />
-              <Button label={t('contentImport.remove')} variant="ghost" disabled={busy} onPress={() => remove(index)} />
             </View>
           </View> : null}
           {needsReview ? <Button label={t('contentImport.resolve')} variant="secondary" disabled={busy}

@@ -1,8 +1,9 @@
-import type {
-  ReligiousContentRecord,
-  ReligiousTextParagraphRecord,
-} from '@/domain/database';
+import type { ReligiousContentRecord } from '@/domain/database';
 import type { ReligiousContent, ReligiousContentType } from '@/domain/types';
+import { importMixedText } from '@/features/content-import/import-text';
+
+// Lists must not download every full document (up to several MB per entry).
+export const religiousContentMetadataColumns = 'id,slug,title,content_type,language,notes,source_references,verification_status,content_policy,reviewed_by,reviewed_at,version,is_published,created_at,updated_at,is_imported,place_ids,source_title,source_url' as const;
 
 const religiousContentTypes: ReligiousContentType[] = [
   'dua',
@@ -51,16 +52,17 @@ export function mapReligiousContentMetadata(
   };
 }
 
-export function mapReligiousContentRows(content: ReligiousContentRecord, paragraphs: ReligiousTextParagraphRecord[]): ReligiousContent | undefined {
+export function mapReligiousContentDocument(content: ReligiousContentRecord): ReligiousContent | undefined {
   const metadata = mapReligiousContentMetadata(content);
+  const paragraphs = readReaderParagraphs(content);
   if (!metadata || !paragraphs.length) return undefined;
-  return { ...metadata, paragraphs: mapReaderParagraphs(paragraphs) };
+  return { ...metadata, paragraphs };
 }
 
-export function mapReaderParagraphs(paragraphs: ReligiousTextParagraphRecord[]) {
-  return [...paragraphs].sort((a, b) => a.position - b.position).map((p) => ({
-    ...(p.block_kind ? { kind: p.block_kind } : {}),
-    ...(p.translation_en ? { translation_en: p.translation_en } : {}),
-    arabic: p.arabic, transliteration: p.transliteration, translation_de: p.translation_de,
-  }));
+export function readReaderParagraphs(content: ReligiousContentRecord) {
+  // Editor corrections are an ordered part of this document, never separate rows.
+  // Direct changes to body/language clear this optional layout in the database.
+  return content.reader_blocks?.map((block) => ({ ...block,
+    arabic: block.arabic ?? '', transliteration: block.transliteration ?? '', translation_de: block.translation_de ?? '',
+  })) ?? importMixedText(content.body ?? '', content.translation_language ?? 'en').paragraphs;
 }

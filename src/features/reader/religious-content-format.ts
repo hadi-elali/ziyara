@@ -13,6 +13,11 @@ export function visibleTranslations(paragraph: TextParagraph, preferences: Reade
   return text ? [{ language, text }] : [];
 }
 
+export function visibleReaderParagraphs(paragraphs: TextParagraph[], preferences: ReaderPreferences) {
+  return paragraphs.filter((p) => (preferences.showArabic && p.arabic.trim())
+    || (preferences.showTransliteration && p.transliteration.trim()) || visibleTranslations(p, preferences).length);
+}
+
 export function formatVisibleParagraphs(
   paragraphs: TextParagraph[],
   preferences: ReaderPreferences,
