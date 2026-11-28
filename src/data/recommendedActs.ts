@@ -1,4 +1,4 @@
-import type { RecommendedAct } from '@/domain/types';
+import type { Place, RecommendedAct } from '@/domain/types';
 
 function twoRakatPrayerAct(
   id: string,
@@ -19,30 +19,7 @@ function twoRakatPrayerAct(
 }
 
 export const recommendedActs: RecommendedAct[] = [
-  {
-    id: 'act-ziyarat-ashura-imam-hussain',
-    title: 'Ziyarat Ashura lesen',
-    type: 'ziyarah',
-    shortInstruction:
-      'Lies Ziyarat Ashura für Imam Hussain (a.) in der abschnittsweisen Ansicht.',
-    contentId: 'ziyarat-ashura',
-    recommendedAtPlaceId: 'place-imam-hussain',
-    priority: 1,
-    sourceReferences: ['duas-ziyarat-ashura'],
-    verificationStatus: 'verified',
-  },
-  twoRakatPrayerAct('act-two-rakat-imam-hussain', 'place-imam-hussain', 3),
-  {
-    id: 'act-ziyarat-arbaeen-imam-hussain',
-    title: 'Ziyarat Arbaeen am 20. Safar prüfen',
-    type: 'ziyarah',
-    shortInstruction: 'duas.org ordnet Ziyarat Arbaeen dem 20. Safar zu.',
-    contentId: 'ziyarat-arbaeen-placeholder',
-    recommendedAtPlaceId: 'place-imam-hussain',
-    priority: 4,
-    sourceReferences: ['duas-ziyarat-arbaeen'],
-    verificationStatus: 'needs_review',
-  },
+  twoRakatPrayerAct('act-two-rakat-imam-hussain', 'place-imam-hussain'),
   twoRakatPrayerAct('act-two-rakat-abul-fadhl-abbas', 'place-abul-fadhl-abbas'),
   twoRakatPrayerAct('act-two-rakat-hur', 'place-hur'),
   {
@@ -57,12 +34,18 @@ export const recommendedActs: RecommendedAct[] = [
     verificationStatus: 'needs_review',
   },
   twoRakatPrayerAct('act-two-rakat-imam-ali', 'place-imam-ali', 2),
+  twoRakatPrayerAct('act-two-rakat-kumayl-ibn-ziyad', 'place-kumayl-ibn-ziyad'),
   twoRakatPrayerAct('act-two-rakat-kadhimayn', 'place-kadhimayn'),
+  twoRakatPrayerAct('act-two-rakat-sayyid-muhammad', 'place-sayyid-muhammad'),
   twoRakatPrayerAct('act-two-rakat-askari', 'place-askari'),
 ];
 
-export function getRecommendedActsForPlace(placeId: string) {
-  return recommendedActs
-    .filter((act) => act.recommendedAtPlaceId === placeId)
-    .sort((a, b) => a.priority - b.priority);
+export function getRecommendedActsForPlace(place: Pick<Place, 'id' | 'category'>) {
+  const acts = recommendedActs.filter((act) => act.recommendedAtPlaceId === place.id);
+
+  if (place.category === 'shrine' && !acts.some((act) => act.type === 'prayer')) {
+    acts.push(twoRakatPrayerAct(`act-two-rakat-${place.id}`, place.id));
+  }
+
+  return acts.sort((a, b) => a.priority - b.priority);
 }

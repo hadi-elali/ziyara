@@ -10,7 +10,7 @@ export const additionalPlaceImages = {
       source: {
         title: 'Wikimedia Commons',
         url: "https://commons.wikimedia.org/wiki/File:%D8%AA%D9%84_%D8%B2%D9%8A%D9%86%D8%A8%D9%8A%D9%87_%D9%83%D8%B1%D8%A8%D9%84%D8%A7_-_panoramio.jpg",
-        author: "kazem  fattahi",
+        author: "kazem fattahi",
         license: { name: "CC BY 3.0", url: "https://creativecommons.org/licenses/by/3.0" },
       },
     },
@@ -62,7 +62,7 @@ export const additionalPlaceImages = {
       source: {
         title: 'Wikimedia Commons',
         url: "https://commons.wikimedia.org/wiki/File:%D9%85%D9%82%D8%A7%D9%85_%D8%A7%D9%84%D8%A5%D9%85%D8%A7%D9%85_%D8%A7%D9%84%D9%85%D9%87%D8%AF%D9%8A.jpg",
-        author: "المصور حسين حيدر",
+        author: "المصور حسين حيدر (Instagram/a8j)",
         license: { name: "CC BY 4.0", url: "https://creativecommons.org/licenses/by/4.0" },
       },
     },
@@ -107,3 +107,21 @@ export const additionalPlaceImages = {
     },
   ],
 } satisfies Record<string, PlaceImage[]>;
+
+// Bundled covers for admin-created shrines without a configured image URL.
+export const shrinePlaceImages: Partial<Record<string, PlaceImage[]>> = {
+  'custom-maytham-al-tammar': [
+    {
+      id: 'maytham-al-tammar',
+      asset: require('@/assets/images/places/Maytham_tammar_shrine.jpg'),
+      description: 'Außenansicht des Schreins von Maytham al-Tammar in Kufa.',
+      source: {
+        title: 'Wikimedia Commons',
+        url: 'https://commons.wikimedia.org/wiki/File:Maytham_tammar_shrine.jpg',
+        author: 'Fatemi127',
+        license: { name: 'CC BY-SA 3.0', url: 'https://creativecommons.org/licenses/by-sa/3.0' },
+      },
+    },
+  ],
+  // Sharifa currently has no bundled photo with a verified free license.
+};

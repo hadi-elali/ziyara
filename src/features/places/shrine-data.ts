@@ -1,3 +1,4 @@
+import { shrinePlaceImages } from '@/data/placeImages';
 import type { ShrinePlaceRecord } from '@/domain/database';
 import type { Place } from '@/domain/types';
 
@@ -80,6 +81,6 @@ export function mapShrinePlace(row: ShrinePlaceRecord): Place {
     verificationStatus: 'needs_review', isRemote: true,
     sourceUrl: row.source_url || undefined,
     images: row.image_url ? [{ id: `${row.id}-image`, uri: row.image_url, description: row.name,
-      source: { title: row.name, url: row.source_url } }] : [],
+      source: { title: row.name, url: row.source_url } }] : shrinePlaceImages[row.id] ?? [],
   };
 }

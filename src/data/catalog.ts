@@ -1,6 +1,6 @@
 import type { Place, ReligiousContent, VerificationStatus } from '@/domain/types';
 import { allPlaces } from '@/data/places';
-import { recommendedActs } from '@/data/recommendedActs';
+import { getRecommendedActsForPlace } from '@/data/recommendedActs';
 import { religiousContent } from '@/data/religiousContent';
 import { getSourceReferencesByIds } from '@/data/sourceReferences';
 import { translate, type Language } from '@/features/i18n/i18n';
@@ -121,7 +121,7 @@ export function searchCatalog(
 
   const actResults =
     filter === 'all' || filter === 'acts'
-      ? recommendedActs
+      ? places.flatMap(getRecommendedActsForPlace)
           .map((act) => localizeRecommendedAct(act, language))
           .filter((act) =>
             matches(query, [

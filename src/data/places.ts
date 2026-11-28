@@ -14,129 +14,133 @@ function localPlaceImage(
   id: string,
   asset: number,
   description: string,
-  sourceTitle: string,
   sourceUrl: string,
+  author: string,
+  license: PlaceImage['source']['license'],
+  sourceTitle = 'Wikimedia Commons',
 ): PlaceImage {
   return {
     id,
     asset,
     description,
-    source: {
-      title: sourceTitle,
-      url: sourceUrl,
-    },
+    source: { title: sourceTitle, url: sourceUrl, author, license },
   };
 }
 
 const imamHussainImages = [
   localPlaceImage(
-    'imam-hussain-shrine',
-    require('@/assets/images/places/imam-hussain-s-shrine.jpg'),
-    'Außenansicht des Schreins von Imam Hussain in Karbala.',
-    'Tripadvisor',
-    'https://www.tripadvisor.de/Attraction_Review-g659513-d6276848-Reviews-The_Holy_Shrine_of_Imam_Hussain-Karbala_Karbala_Province.html',
+    "imam-hussain-shrine",
+    require('@/assets/images/places/licensed/imam-hussain.jpg'),
+    "Außenansicht des Schreins von Imam Hussain in Karbala.",
+    "https://commons.wikimedia.org/wiki/File:Imam_Hossein_Holy_Shrine01.jpg",
+    "Ali Jabbari",
+    {"name":"CC BY 4.0","url":"https://creativecommons.org/licenses/by/4.0"},
+    "Wikimedia Commons · Tasnim News Agency",
   ),
 ];
 
 const abbasImages = [
   localPlaceImage(
-    'abu-fadl-shrine',
-    require('@/assets/images/places/abu-fadl-shrine.jpg'),
-    'Außenansicht des Schreins von Abul Fadhl al-Abbas in Karbala.',
-    'Facebook',
-    'https://www.facebook.com/photo?fbid=3766692883365247&set=pcb.3766693883365147',
+    "abu-fadl-shrine",
+    require('@/assets/images/places/licensed/abbas.jpg'),
+    "Außenansicht des Schreins von Abul Fadhl al-Abbas in Karbala.",
+    "https://commons.wikimedia.org/wiki/File:%D8%A7%D9%84%D8%B9%D8%AA%D8%A8%D8%A9_%D8%A7%D9%84%D8%B9%D8%A8%D8%A7%D8%B3%D9%8A%D8%A9_%D8%A7%D9%84%D9%85%D9%82%D8%AF%D8%B3%D8%A9_(6).jpg",
+    "Taisir Mahdi",
+    {"name":"CC BY-SA 4.0","url":"https://creativecommons.org/licenses/by-sa/4.0"},
   ),
 ];
 
 const baynAlHaramaynImages = [
   localPlaceImage(
-    'bayn-al-haramayn',
-    require('@/assets/images/places/bayn-al-haramayn.jpg'),
-    'Blick auf Bayn al-Haramayn zwischen den zwei Schreinen in Karbala.',
-    'Atabat.org',
-    'https://en.atabat.org/files/en/news/2021/4/23/318_774.jpg',
-  ),
-];
-
-const mukhayyamImages = [
-  localPlaceImage(
-    'al-mukhayam',
-    require('@/assets/images/places/al-mukhayam.jpeg'),
-    'Ansicht von Al-Mukhayyam, dem Lagerbereich von Imam Hussain in Karbala.',
-    'Google Bildquelle',
-    'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcSc7F_8gJ9-1NM0u9y_wqg5XS32JLC1RQJy3gFkLz12fQ&s=10',
+    "bayn-al-haramayn",
+    require('@/assets/images/places/licensed/bayn-al-haramayn.jpg'),
+    "Blick auf Bayn al-Haramayn zwischen den zwei Schreinen in Karbala.",
+    "https://commons.wikimedia.org/wiki/File:Beyn%C9%99l-H%C9%99r%C9%99meyn.jpg",
+    "BlueSky Tr",
+    {"name":"CC0 1.0","url":"https://creativecommons.org/publicdomain/zero/1.0/"},
   ),
 ];
 
 const hurrImages = [
   localPlaceImage(
-    'hurr-al-riyahi',
-    require('@/assets/images/places/hurr-al-riyahi.jpg'),
-    'Außenansicht des Schreins von Hur ibn Yazid al-Riyahi im Raum Karbala.',
-    'Karbala Intel',
-    'https://karbala-intel.net/filestorage/images/5f5f12fae15dd.jpg',
+    "hurr-al-riyahi",
+    require('@/assets/images/places/licensed/hurr.jpg'),
+    "Außenansicht des Schreins von Hur ibn Yazid al-Riyahi im Raum Karbala.",
+    "https://commons.wikimedia.org/wiki/File:Al-Hurr_ibn_Yazid(2).jpg",
+    "ن.عامری",
+    {"name":"CC BY-SA 4.0","url":"https://creativecommons.org/licenses/by-sa/4.0"},
   ),
 ];
 
 const imamAliImages = [
   localPlaceImage(
-    'imam-ali-shrine',
-    require('@/assets/images/places/Imam_Ali_shrine,_Najaf_-_1980.jpg'),
-    'Außenansicht des Schreins von Imam Ali in Najaf.',
-    'Wikimedia Commons',
-    'https://upload.wikimedia.org/wikipedia/commons/1/11/Imam_Ali_shrine%2C_Najaf_-_1980.jpg',
+    "imam-ali-shrine",
+    require('@/assets/images/places/licensed/imam-ali.jpg'),
+    "Außenansicht des Schreins von Imam Ali in Najaf.",
+    "https://commons.wikimedia.org/wiki/File:Ali%27s_shrine_in_the_morning.jpg",
+    "AHK AV",
+    {"name":"CC0 1.0","url":"https://creativecommons.org/publicdomain/zero/1.0/"},
   ),
 ];
 
 const wadiSalamImages = [
   localPlaceImage(
-    'wadi-as-salam',
-    require('@/assets/images/places/wadi-as-salam.jpg'),
-    'Blick auf den Friedhof Wadi al-Salam in Najaf.',
-    'Tripadvisor',
-    'https://dynamic-media-cdn.tripadvisor.com/media/photo-o/2f/b0/94/35/caption.jpg?w=1200&h=1200&s=1',
+    "wadi-as-salam",
+    require('@/assets/images/places/licensed/wadi-al-salam.jpg'),
+    "Blick auf den Friedhof Wadi al-Salam in Najaf.",
+    "https://commons.wikimedia.org/wiki/File:001123-WadiAlSalam-IMG_7703-2.jpg",
+    "Safa Daneshvar (Safa.daneshvar)",
+    {"name":"CC BY-SA 4.0","url":"https://creativecommons.org/licenses/by-sa/4.0"},
   ),
 ];
 
 const masjidKufaImages = [
   localPlaceImage(
-    'kufa-grand-mosque',
-    require('@/assets/images/places/kufa-grand-mosque01.jpg'),
-    'Außenansicht der Großen Moschee von Kufa.',
-    'Travel Adventures',
-    'https://www.traveladventures.org/countries/iraq/images/kufa-grand-mosque01.jpg',
+    "kufa-grand-mosque",
+    require('@/assets/images/places/licensed/kufa.jpg'),
+    "Außenansicht der Großen Moschee von Kufa.",
+    "https://commons.wikimedia.org/wiki/File:Kufa_Mosque.jpg",
+    "Ali Alturaihy",
+    {"name":"CC BY-SA 4.0","url":"https://creativecommons.org/licenses/by-sa/4.0"},
   ),
 ];
 
 const masjidSahlahImages = [
   localPlaceImage(
-    'masjid-al-sahlah',
-    require('@/assets/images/places/masjid-al-salah.webp'),
-    'Außenansicht der Masjid al-Sahlah in Kufa.',
-    'Najaf Chamber',
-    'https://najafchamber.com/wp-content/uploads/2021/03/3-10.jpg.webp',
+    "masjid-al-sahlah",
+    require('@/assets/images/places/licensed/sahlah.jpg'),
+    "Außenansicht der Masjid al-Sahlah in Kufa.",
+    "https://commons.wikimedia.org/wiki/File:Masjid_al-Sahlah_Entrance.jpg",
+    "Zygoptera",
+    {"name":"CC0 1.0","url":"https://creativecommons.org/publicdomain/zero/1.0/"},
   ),
 ];
 
 const kadhimaynImages = [
   localPlaceImage(
-    'kadhimayn-shrine',
-    require('@/assets/images/places/Al-Kadhimiya_Mosque,_Kadhmain_Shrine.jpg'),
-    'Außenansicht des Kadhimayn-Schreins in Bagdad.',
-    'Wikimedia Commons',
-    'https://upload.wikimedia.org/wikipedia/commons/f/f9/Al-Kadhimiya_Mosque%2C_Kadhmain_Shrine.jpg',
+    "kadhimayn-shrine",
+    require('@/assets/images/places/licensed/kadhimayn.jpg'),
+    "Außenansicht des Kadhimayn-Schreins in Bagdad.",
+    "https://commons.wikimedia.org/wiki/File:001124-Alkadhemiya-Baghdad-IMG_7802-2.jpg",
+    "Safa Daneshvar (Safa.daneshvar)",
+    {"name":"CC BY-SA 4.0","url":"https://creativecommons.org/licenses/by-sa/4.0"},
   ),
 ];
 
 const askariImages = [
   localPlaceImage(
-    'imam-hadi-imam-askari',
-    require('@/assets/images/places/imam-hadi-imam-askari.jpeg'),
-    'Außenansicht des Askariyyayn-Schreins in Samarra.',
-    'Google Bildquelle',
-    'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcS0gaQXPTyiLTOd_WMIx1UK80PG5z2zqshI1Kg3eBlaYnscTzfHHxsRGN4m&s=10',
+    "imam-hadi-imam-askari",
+    require('@/assets/images/places/licensed/askari.jpg'),
+    "Außenansicht des Askariyyayn-Schreins in Samarra.",
+    "https://commons.wikimedia.org/wiki/File:Samarra_-_Oct_2018_01.jpg",
+    "Amir Hossein Nasooti",
+    {"name":"CC BY 4.0","url":"https://creativecommons.org/licenses/by/4.0"},
+    "Wikimedia Commons · Tasnim News Agency",
   ),
 ];
+
+// No freely licensed photo found yet; the place card uses its text fallback.
+const mukhayyamImages: PlaceImage[] = [];
 
 export const allPlaces: Place[] = [
   {
@@ -153,11 +157,7 @@ export const allPlaces: Place[] = [
     shortDescription: 'Der Schrein von Imam Hussain (a.) ist das Herz von Karbala und einer der bedeutendsten Orte der Ziyārah.',
     longDescription: 'Der Schrein von Imam Hussain (a.) ist das Herz von Karbala und einer der bedeutendsten Orte der Ziyārah. Er erinnert an Opferbereitschaft, Standhaftigkeit und die Treue zu Allah.',
     historicalNotes: '',
-    recommendedActs: [
-      'act-ziyarat-ashura-imam-hussain',
-      'act-two-rakat-imam-hussain',
-      'act-ziyarat-arbaeen-imam-hussain',
-    ],
+    recommendedActs: ['act-two-rakat-imam-hussain'],
     relatedContentIds: [
       'ziyarat-ashura',
       'dua-safwan-placeholder',
@@ -520,7 +520,7 @@ export const allPlaces: Place[] = [
     shortDescription: 'Der Schrein von Kumayl ibn Ziyad ist ein Reiseziel im Raum Najaf und Kufa.',
     longDescription: 'Der Schrein von Kumayl ibn Ziyad liegt in al-Thawiya zwischen Najaf und Kufa, nahe der Straße zwischen beiden Städten. Kumayl gilt in der schiitischen Überlieferung als enger Gefährte Imam Alis (a.); der Schrein erinnert an seine Treue und Standhaftigkeit.',
     historicalNotes: '',
-    recommendedActs: [],
+    recommendedActs: ['act-two-rakat-kumayl-ibn-ziyad'],
     relatedContentIds: [],
     visitingTips: commonTips,
     openingInfo: openingReview,
@@ -566,7 +566,7 @@ export const allPlaces: Place[] = [
     shortDescription: 'Der Schrein von Sayyid Muhammad befindet sich in Balad.',
     longDescription: 'Der Schrein von Sayyid Muhammad liegt in Balad südlich von Samarra. Sayyid Muhammad war ein Sohn Imam Ali al-Hadis (a.) und Bruder Imam Hasan al-Askaris (a.); nach der überlieferten Biografie starb er bei Balad und wurde dort bestattet. Der Ort ist auch unter dem Namen Sabʿ al-Dujayl bekannt.',
     historicalNotes: '',
-    recommendedActs: [],
+    recommendedActs: ['act-two-rakat-sayyid-muhammad'],
     relatedContentIds: [],
     visitingTips: commonTips,
     openingInfo: openingReview,

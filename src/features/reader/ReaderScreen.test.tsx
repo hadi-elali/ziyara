@@ -1,11 +1,13 @@
 import { afterEach, beforeAll, beforeEach, expect, it, jest } from '@jest/globals';
-import { FlatList, Text } from 'react-native';
+import { AppState, FlatList, Text } from 'react-native';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 
 import ReaderScreen from '@/app/reader/[slug]';
 import { Button } from '@/components/ui/button';
+import { religiousContent } from '@/data/religiousContent';
 import type { ReligiousContent } from '@/domain/types';
 import { defaultReaderPreferences, type ReaderPreferences } from '@/features/storage/useReaderPreferences';
+import { ReaderPreferenceControls } from './ReaderPreferenceControls';
 import * as readerFormat from './religious-content-format';
 import { FormattedReaderText } from './FormattedReaderText';
 
@@ -14,6 +16,7 @@ let mockPreferences: ReaderPreferences;
 let mockPositions: Record<string, number>;
 const mockSavePosition = jest.fn<(slug: string, offset: number) => void>();
 const mockCopy = jest.fn<(text: string) => Promise<void>>();
+const mockSetTranslationLanguage = jest.fn<(language: ReaderPreferences['translationLanguage']) => void>();
 jest.mock('expo-clipboard', () => ({ setStringAsync: (text: string) => mockCopy(text) }));
 jest.mock('expo-router', () => ({ Stack: { Screen: () => null }, router: { push: jest.fn() },
   useLocalSearchParams: () => ({ slug: 'reader-test' }) }));
@@ -25,7 +28,7 @@ jest.mock('@/features/storage/useReadingPosition', () => ({ useReadingPosition: 
 }) }));
 jest.mock('@/features/storage/useReaderPreferences', () => ({
   ...jest.requireActual<typeof import('@/features/storage/useReaderPreferences')>('@/features/storage/useReaderPreferences'),
-  useReaderPreferences: () => ({ preferences: mockPreferences }),
+  useReaderPreferences: () => ({ preferences: mockPreferences, setTranslationLanguage: mockSetTranslationLanguage }),
 }));
 jest.mock('@/features/i18n/i18n', () => ({ useI18n: () => ({ language: 'en', t: (key: string) => key }) }));
 jest.mock('@/features/i18n/localizedData', () => ({ localizeReligiousContent: (content: ReligiousContent) => content,
@@ -34,10 +37,6 @@ jest.mock('@/hooks/use-theme', () => ({ useTheme: () => ({ background: '#eee', s
   textSecondary: '#555', border: '#ccc', accent: '#176', accentSoft: '#efe' }) }));
 jest.mock('@/constants/theme', () => ({ MaxContentWidth: 840, Fonts: { serif: 'serif' },
   Spacing: { one: 4, two: 8, three: 16, four: 24, five: 32 } }));
-jest.mock('./ReaderPreferenceControls', () => {
-  const { Text } = jest.requireActual<typeof import('react-native')>('react-native');
-  return { ReaderPreferenceControls: () => <Text>Preference controls</Text> };
-});
 jest.mock('./FormattedReaderText', () => {
   const { Text } = jest.requireActual<typeof import('react-native')>('react-native');
   return { FormattedReaderText: ({ text }: { text: string }) => <Text>{text}</Text> };
@@ -54,12 +53,17 @@ jest.mock('@/components/ui/button', () => ({ Button: (props: import('@/component
 let renderer: ReactTestRenderer;
 const texts = () => renderer.root.findAllByType(Text).map((node) => node.props.children);
 const button = (label: string) => renderer.root.findAllByType(Button).find((node) => node.props.label === label)!;
+const translationChoices = () => renderer.root.findAll((node) => node.props.accessibilityRole === 'radio' && typeof node.props.onPress === 'function');
+const translationLabels = () => translationChoices().map((node) => node.findByType(Text).props.children);
 beforeAll(() => { (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true; });
 beforeEach(() => {
   jest.useFakeTimers();
   jest.clearAllMocks();
   jest.spyOn(FlatList.prototype, 'scrollToOffset').mockImplementation(() => {});
   mockCopy.mockResolvedValue(undefined);
+  mockSetTranslationLanguage.mockImplementation((translationLanguage) => {
+    mockPreferences = { ...mockPreferences, translationLanguage };
+  });
   mockPositions = {};
   mockPreferences = { ...defaultReaderPreferences, translationLanguage: 'en' };
   mockContent = { id: 'reader-test', slug: 'reader-test', title: 'Synthetic reader', type: 'instruction',
@@ -110,7 +114,56 @@ it('shows the empty-visibility message while retaining display controls', async 
   await act(async () => { renderer = create(<ReaderScreen />); });
   expect(texts()).toContain('reader.noVisibleText');
   await act(async () => button('reader.displaySettings').props.onPress());
-  expect(texts()).toContain('Preference controls');
+  expect(renderer.root.findByType(ReaderPreferenceControls)).toBeDefined();
+});
+
+it.each(['de', 'both'] as const)('offers only English when German is missing despite a saved %s preference', async (translationLanguage) => {
+  mockPreferences = { ...mockPreferences, translationLanguage };
+  mockContent.paragraphs[0].translation_de = ' \n\t ';
+  await act(async () => { renderer = create(<ReaderScreen />); });
+  await act(async () => button('reader.displaySettings').props.onPress());
+  expect(translationLabels()).toEqual(['reader.language.en']);
+  expect(translationChoices()[0].props.accessibilityState.checked).toBe(true);
+  expect(texts()).toContain('English 0');
+  expect(mockSetTranslationLanguage).not.toHaveBeenCalled();
+});
+
+it('updates available languages with the document and retains the saved preference', async () => {
+  mockPreferences = { ...mockPreferences, translationLanguage: 'de' };
+  await act(async () => { renderer = create(<ReaderScreen />); });
+  await act(async () => button('reader.displaySettings').props.onPress());
+  expect(translationLabels()).toEqual(['reader.language.en']);
+
+  mockContent = { ...mockContent, slug: 'reader-bilingual', paragraphs: mockContent.paragraphs.map((paragraph, index) =>
+    index === 999 ? { ...paragraph, translation_de: 'Deutsches Beispiel' } : paragraph) };
+  await act(async () => renderer.update(<ReaderScreen />));
+  expect(translationLabels()).toEqual(['reader.language.de', 'reader.language.en', 'reader.language.both']);
+  expect(translationChoices()[0].props.accessibilityState.checked).toBe(true);
+  await act(async () => translationChoices()[2].props.onPress());
+  await act(async () => renderer.update(<ReaderScreen />));
+  expect(mockSetTranslationLanguage).toHaveBeenCalledWith('both');
+  expect(translationChoices()[2].props.accessibilityState.checked).toBe(true);
+
+  mockContent = { ...mockContent, slug: 'reader-german', paragraphs: [{
+    arabic: '', transliteration: '', translation_de: 'Deutsches Beispiel', translation_en: '',
+  }] };
+  await act(async () => renderer.update(<ReaderScreen />));
+  expect(translationLabels()).toEqual(['reader.language.de']);
+  expect(translationChoices()[0].props.accessibilityState.checked).toBe(true);
+  expect(mockPreferences.translationLanguage).toBe('both');
+});
+
+it('hides translation choices for missing translations and bundled placeholder text', async () => {
+  mockContent = { ...mockContent, paragraphs: [{ arabic: 'نص تجريبي', transliteration: '', translation_de: '' }] };
+  await act(async () => { renderer = create(<ReaderScreen />); });
+  await act(async () => button('reader.displaySettings').props.onPress());
+  expect(translationChoices()).toHaveLength(0);
+  expect(texts()).not.toContain('reader.translationLanguage');
+
+  mockContent = religiousContent.find((content) => content.slug === 'ziyarat-arbaeen-placeholder')!;
+  await act(async () => renderer.update(<ReaderScreen />));
+  expect(translationChoices()).toHaveLength(0);
+  expect(texts()).not.toContain('reader.translationLanguage');
 });
 
 it('restores the saved scroll offset and continues saving reading progress', async () => {
@@ -119,5 +172,68 @@ it('restores the saved scroll offset and continues saving reading progress', asy
   await act(async () => renderer.root.findByType(FlatList).props.onContentSizeChange(400, 50000));
   expect(FlatList.prototype.scrollToOffset).toHaveBeenCalledWith({ animated: false, offset: 2400 });
   await act(async () => renderer.root.findByType(FlatList).props.onScroll({ nativeEvent: { contentOffset: { y: 2700 } } }));
+  expect(mockSavePosition).not.toHaveBeenCalled();
+  await act(async () => renderer.root.findByType(FlatList).props.onMomentumScrollEnd({ nativeEvent: { contentOffset: { y: 2700 } } }));
   expect(mockSavePosition).toHaveBeenCalledWith('reader-test', 2700);
+});
+
+it('buffers continuous scrolling and saves only the latest position after a pause', async () => {
+  await act(async () => { renderer = create(<ReaderScreen />); });
+  await act(async () => renderer.root.findByType(FlatList).props.onContentSizeChange(400, 50000));
+  const onScroll = renderer.root.findByType(FlatList).props.onScroll;
+
+  await act(async () => {
+    for (let frame = 1; frame <= 120; frame += 1) {
+      onScroll({ nativeEvent: { contentOffset: { y: frame * 20 } } });
+      jest.advanceTimersByTime(16);
+    }
+  });
+  expect(mockSavePosition).not.toHaveBeenCalled();
+
+  await act(async () => jest.advanceTimersByTime(500));
+  expect(mockSavePosition.mock.calls).toEqual([['reader-test', 2400]]);
+});
+
+it('saves the final drag offset immediately and clamps negative overscroll', async () => {
+  await act(async () => { renderer = create(<ReaderScreen />); });
+  await act(async () => renderer.root.findByType(FlatList).props.onContentSizeChange(400, 50000));
+  await act(async () => renderer.root.findByType(FlatList).props.onScrollEndDrag({ nativeEvent: { contentOffset: { y: -30 } } }));
+  expect(mockSavePosition.mock.calls).toEqual([['reader-test', 0]]);
+  await act(async () => jest.advanceTimersByTime(1000));
+  expect(mockSavePosition).toHaveBeenCalledTimes(1);
+});
+
+it('saves pending progress when leaving before the pause timeout', async () => {
+  await act(async () => { renderer = create(<ReaderScreen />); });
+  await act(async () => renderer.root.findByType(FlatList).props.onContentSizeChange(400, 50000));
+  await act(async () => renderer.root.findByType(FlatList).props.onScroll({ nativeEvent: { contentOffset: { y: 1800 } } }));
+  await act(async () => renderer.unmount());
+  expect(mockSavePosition.mock.calls).toEqual([['reader-test', 1800]]);
+  await act(async () => jest.advanceTimersByTime(1000));
+  expect(mockSavePosition).toHaveBeenCalledTimes(1);
+});
+
+it('saves pending progress when the app moves to the background', async () => {
+  const appStateListener = jest.spyOn(AppState, 'addEventListener');
+  await act(async () => { renderer = create(<ReaderScreen />); });
+  await act(async () => renderer.root.findByType(FlatList).props.onContentSizeChange(400, 50000));
+  await act(async () => renderer.root.findByType(FlatList).props.onScroll({ nativeEvent: { contentOffset: { y: 2100 } } }));
+  const onAppStateChange = appStateListener.mock.calls.find(([event]) => event === 'change')![1];
+  await act(async () => onAppStateChange('background'));
+  expect(mockSavePosition.mock.calls).toEqual([['reader-test', 2100]]);
+});
+
+it('keeps pending progress attached to its document when the reader changes', async () => {
+  await act(async () => { renderer = create(<ReaderScreen />); });
+  await act(async () => renderer.root.findByType(FlatList).props.onContentSizeChange(400, 50000));
+  await act(async () => renderer.root.findByType(FlatList).props.onScroll({ nativeEvent: { contentOffset: { y: 1500 } } }));
+
+  mockContent = { ...mockContent, slug: 'reader-next' };
+  mockPositions = { 'reader-next': 600 };
+  await act(async () => renderer.update(<ReaderScreen />));
+  expect(mockSavePosition.mock.calls).toEqual([['reader-test', 1500]]);
+  await act(async () => renderer.root.findByType(FlatList).props.onContentSizeChange(400, 50000));
+  expect(FlatList.prototype.scrollToOffset).toHaveBeenLastCalledWith({ animated: false, offset: 600 });
+  await act(async () => renderer.root.findByType(FlatList).props.onMomentumScrollEnd({ nativeEvent: { contentOffset: { y: 900 } } }));
+  expect(mockSavePosition).toHaveBeenLastCalledWith('reader-next', 900);
 });

@@ -1,6 +1,18 @@
+import { religiousContentPlaceholder } from '@/data/religiousContent';
 import type { TextParagraph } from '@/domain/types';
 import type { ReaderPreferences } from '@/features/storage/useReaderPreferences';
 import { stripInlineFormatting } from '@/features/content-import/import-text';
+
+export function availableTranslationLanguages(paragraphs: readonly TextParagraph[]): ReaderPreferences['translationLanguage'][] {
+  const hasTranslation = (text?: string) => Boolean(text?.trim() && text.trim() !== religiousContentPlaceholder);
+  const german = paragraphs.some((paragraph) => hasTranslation(paragraph.translation_de));
+  const english = paragraphs.some((paragraph) => hasTranslation(paragraph.translation_en));
+  const languages: ReaderPreferences['translationLanguage'][] = [];
+  if (german) languages.push('de');
+  if (english) languages.push('en');
+  if (german && english) languages.push('both');
+  return languages;
+}
 
 export function visibleTranslations(paragraph: TextParagraph, preferences: ReaderPreferences) {
   if (!preferences.showTranslation) return [];

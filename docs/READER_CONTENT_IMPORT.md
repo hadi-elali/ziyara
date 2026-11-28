@@ -1,5 +1,148 @@
 # Lesetexte importieren
 
+## Wiederholte Titel und Typmetadaten im gesamten Katalog vom 24. November 2026
+
+Nach dem Nutzerhinweis auf die Sharifa-Ziyarat ist die erste, auf sechs Dua-Datensätze beschränkte Titelbereinigung auf den gesamten Katalog mit 66 importierten Lesetexten erweitert. 47 Texte sind in einer Transaktion über `admin_save_reader_content` aktualisiert. 39 reine `Type: …`-Importblöcke und 49 wiederholte Titelblöcke sind entfernt. Bei einem weiteren Titelblock entfällt nur der Titelvorspann; die enthaltene Abschiedsanweisung bleibt wortgetreu als Hinweis bestehen. Insgesamt sind damit 50 Titelwiederholungen bereinigt.
+
+Bei `reader-ziyarat-sharifa-bint-al-hasan` entfallen genau die ersten beiden Karten aus dem Nutzer-Screenshot: der zusätzliche englische Titel und `Type: ZIYARAT | Pilgrimage: Ziyarat`. Der Text enthält jetzt 23 statt 25 Abschnitte. Inhaltliche Einleitungen, Rezitationsblöcke und sinntragende Abschnittsüberschriften, beispielsweise die Sahlah-Vorzüge und die Hauptform der Mutlaqa-Ziyarat, bleiben erhalten.
+
+Vorheriger Stand privat lokal gesichert. Erneutes vollständiges Lesen bestätigt alle geplanten Absätze und Volltexte, keine verbleibenden `Type: …`-Blöcke sowie unveränderte Rezitationskomponenten, Quellen, Veröffentlichungs-/Prüfstatus, private Originalimporte und offene Zuordnungen. 19 nicht bearbeitete Dokumente sind vollständig unverändert. Keine App-/Schemaänderung, Tests oder Builds; nach erneutem Öffnen werden die gespeicherten Texte geladen. Frühere Berichte unten nennen den damaligen Stand.
+
+## Video-Hinweise und Basmala-Bereinigung vom 24. November 2026
+
+Auf Nutzerwunsch sind alle 66 importierten Lesetexte einschließlich Entwürfen geprüft und 40 davon gemeinsam über `admin_save_reader_content` remote aktualisiert:
+
+- Zehn reine Video-Hinweisblöcke sind entfernt: neun mit dem Text `Video` und einer mit dem entsprechend beschrifteten YouTube-Link in Ziyarat Jamia Saghira.
+- Bei `reader-ziyarat-ashura-imam-hussain` ist die direkt vorangestellte alleinstehende Basmala entfernt. Die folgende vollständige Basmala mit Transliteration und englischer Übersetzung bleibt exakt erhalten. Die abweichende persische Yeh-Schreibweise wird beim Vergleich erkannt; am erhaltenen Text selbst wird nichts geändert.
+- Die 37 übrigen alleinstehenden Basmalas mit Blockart **Einleitung** sind jetzt **Text**. Die zusätzliche Beschriftung „Einleitung“ entfällt. An getrennten Abschnittsanfängen bleiben Basmalas erhalten; weitere Gebetszeilen werden nicht entfernt.
+
+Vorheriger Stand privat lokal gesichert. Ein erneuter vollständiger Abruf bestätigt alle geplanten Absatzänderungen, keine verbleibenden Video-Hinweise, keine aufeinanderfolgenden Basmala-Dubletten und keine alleinstehenden Basmalas mit Einleitungsbeschriftung. Metadaten, Quellenlinks, Veröffentlichungs-/Prüfstatus, private Originalimporte und offene Zuordnungen sowie die 26 nicht bearbeiteten Dokumente stimmen exakt mit dem Ausgangsstand überein. Keine App-/Schemaänderung, Tests oder Builds; die gespeicherten Inhalte erscheinen nach erneutem Öffnen der Texte. Frühere Importberichte unten dokumentieren den damaligen Stand.
+
+## Quellenprüfung aller Lesetexte vom 24. November 2026
+
+Alle 66 importierten Lesetexte einschließlich Entwürfen sind auf doppelte Quellen-IDs, identische URL-Quellentitel und Quellenhinweise im Text durchgesehen. Bei sieben Einträgen war der Quellentitel identisch mit dem Quellenlink. Dadurch erschien derselbe Link zweimal im Quellenbereich und Kopiertext. Die sieben Quellentitel sind atomar auf **Duas.org** gesetzt; die hinterlegten Links bleiben unverändert:
+
+- „Um Erlaubnis fragen den Schrein betreten zu drüfen“ (`reader-mwf4zoul-ahj11n`)
+- „Salawat auf Imam Hadi al Naqi (as.)“ (`reader-mwfe5rvl-ihat6c`)
+- „Ziyara Imam Hadi al Naqi (as.)“ (`reader-mwfepwum-ymyfim`)
+- „Ziyara Imam Hassan Al Askari (as.)“ (`reader-mwfflt9b-ckfydx`)
+- „Ziyarat Sayida Nargis und Hakima Khatoon“ (`reader-mwffsdm3-i0j4u8`)
+- „An der Haupttür“ (`reader-mwgy1a20-db5yhm`)
+- „Am Eingang“ (`reader-mwgygn9w-r7asuh`)
+
+Ein erneuter Abruf bestätigt alle sieben Änderungen. Alle Volltexte und Absatzdaten, Quellenlinks, privaten Originalimporte, offenen Zuordnungen, Veröffentlichungs-/Prüfstatus sowie 59 nicht bearbeitete Dokumente stimmen exakt mit dem gesicherten Ausgangsstand überein. Ergänzende Literaturangaben und beabsichtigte Wiederholungen von Gebetszeilen sind erhalten. Keine leeren Abschnitte oder unbekannten Blockarten gefunden. Die Metadatenkorrektur veröffentlicht keine Entwürfe und bestätigt keine offenen Abschnittszuordnungen. Kein App-Update, Schemaumbau oder Build erforderlich; keine Testläufe.
+
+**Offene Quellenangaben:** Bei `reader-mwgrge43-57kjxx` (Eintrittserlaubnis am Schrein Sayyid Muhammad), `reader-mwgy04x5-uohzq4` (Ziyarat Sayyid Muhammad) und `reader-mwgyd6dz-44v5wj` (Erbeten der Erlaubnis einzutreten) fehlen weiterhin Quellentitel und Quellenlink. Der vorhandene offene Quellenhinweis `editorial-review-required` bleibt bestehen. Keine Quellen ergänzt oder erfunden. Die allgemeine Clientdarstellung bleibt unverändert: Falls bei einem späteren Import wieder eine URL als Quellentitel gespeichert wird, kann dort dieselbe Doppelanzeige entstehen.
+
+## Dua-Bereinigung vom 24. November 2026
+
+Auf Nutzerwunsch sind alle sechs importierten Texte mit `content_type = 'dua'` durchgesehen und fünf atomar über `admin_save_reader_content` remote aktualisiert. 14 doppelte Titel- und Importmetadatenblöcke sind entfernt, darunter die `Type: …`-Zeilen. Vier alleinstehende Basmalas haben nun die Blockart **Text**; dadurch entfällt dort die Beschriftung **Einleitung**, die Basmala selbst bleibt unverändert. Beim Hujjat-Text entfallen außerdem der doppelte Urdu-Titel sowie reine Sprach-/Schriftinstallationshinweise aus der PDF.
+
+| Dua (ID jeweils `reader-` plus Slug) | Slug | Abschnitte vorher → nachher |
+| --- | --- | ---: |
+| Dua an Dakkat al-Miraj | `dua-dakkat-al-miraj-kufa` | 18 → 16 |
+| Eintritt in Masjid al-Sahlah – Dua und Hinweise | `dua-eintritt-masjid-sahlah` | 52 → 49 |
+| Dua Hujjat für Imam Mahdi (atfs) | `dua-hujjat-imam-mahdi` | 27 → 23 |
+| Dua nach der Ziyarat von Imam Ali (a.) in Najaf | `dua-nach-ziyarat-imam-ali-najaf` | 67 → 64 |
+| Dua nach Ziyarat Warith | `dua-nach-ziyarat-warith` | 18 → 16 |
+| Dua nach der Ziyarat von Hazrat Abbas (a.) | `dua-nach-ziyarat-hazrat-abbas` | 15 → 15 |
+
+Inhaltliche Einleitungen, Gebetsanweisungen, sinntragende Abschnittsüberschriften und Urdu-Übersetzungsblöcke bleiben erhalten. Ein erneuter Abruf nach dem Commit bestätigt die exakten Änderungen sowie unveränderte Rezitationskomponenten, private Originalimporte, Metadaten und alle 61 nicht bearbeiteten Dokumente. Vorheriger Stand lokal privat gesichert; Titel, Slugs, Quellen, Ortszuordnungen und Veröffentlichungs-/Prüfstatus unverändert. Keine Tests oder Builds; reine Inhaltsbereinigung ohne App- oder Schemaänderung. Die folgenden älteren Importberichte dokumentieren die damaligen Abschnittszahlen.
+
+## Inhaltsimport vom 23. November 2026: Acht getrennte Texte für Masjid al-Sahlah
+
+Die Nutzervorlage **SEHLA MOSQUE - AMAAL AND DUA** ist über `admin_save_reader_content` in einer Transaktion als acht eigene, bearbeitbare Lesetexte remote veröffentlicht. Alle sind ausschließlich `place-masjid-sahlah` zugeordnet und erscheinen unter **Empfohlene Handlungen**. Die Moschee von Zayd ibn Sawhan erhält einen eigenen benannten Lesetext beim Sahlah-Komplex: Laut [Verwaltungsbericht von al-Sahlah](https://alsahla.org/reconstructionactivities/251) gehört sie zum angrenzenden Hof von Sayyida Nargis. Kein neuer Ort wurde angelegt.
+
+| Lesetext | Slug (ID jeweils `reader-` plus Slug) | Abschnitte | Textgruppen |
+| --- | --- | ---: | ---: |
+| Eintritt in Masjid al-Sahlah – Dua und Hinweise | `dua-eintritt-masjid-sahlah` | 52 | 41 |
+| Amaal im Zentrum von Masjid al-Sahlah | `amaal-zentrum-masjid-sahlah` | 35 | 29 |
+| Amaal am Maqam Ibrahim in Masjid al-Sahlah | `amaal-maqam-ibrahim-sahlah` | 15 | 11 |
+| Amaal am Maqam Idris in Masjid al-Sahlah | `amaal-maqam-idris-sahlah` | 12 | 8 |
+| Amaal am Maqam Khidr in Masjid al-Sahlah | `amaal-maqam-khidr-sahlah` | 17 | 13 |
+| Amaal am Maqam der Propheten und Rechtschaffenen | `amaal-maqam-anbiya-salihin-sahlah` | 23 | 19 |
+| Amaal am Maqam Imam Zain al-Abidin in Masjid al-Sahlah | `amaal-maqam-imam-zainul-abidin-sahlah` | 68 | 59 |
+| Amaal in der Moschee von Zayd ibn Sawhan | `amaal-moschee-zayd-ibn-sawhan` | 43 | 39 |
+
+Zusammen 265 Abschnitte mit 219 arabisch/transliteriert/englischen Textgruppen und acht alleinstehenden Basmalas. Einleitende Vorzüge und Besuchszeiten bleiben beim Eintrittstext. Einleitungen, Metadaten, Gebetsanweisungen, Wiederholungen und Varianten sind unverändert erhalten, einschließlich der doppelten Einleitung für die Zayd-Moschee. Die alleinstehenden Verweise „Isteghasa at Maqam Imam Mehdi (atfs)“ und „Salaat Imam Mehdi“ bleiben beim Zain-al-Abidin-Text; keine nicht mitgelieferten Volltexte ergänzt. Deutsch bleibt leer. Die Originaldatei ist an den acht Inhaltsüberschriften aufgeteilt vollständig privat gespeichert. Quellenlink: [Duas.org: Masjid Sehla – Amaal and Dua](https://www.duas.org/masjid-e-sahela.html). Prüfstatus `needs_review` / `pending_rights_review`, ohne Prüfperson/-datum.
+
+Die Speicherantwort bestätigt alle acht Veröffentlichungen, Abschnittszahlen und Ortszuordnungen. Gemäß fortgeltendem Nutzerwunsch keine Tests, Probeläufe oder Builds ausgeführt. Keine App-, Schema-, Paket- oder native Änderung und kein neuer Clientbuild.
+
+## Inhaltsimport vom 23. November 2026: Zwölf getrennte Amaal-Texte der Kufa-Moschee
+
+Die Nutzervorlage **Masjid Kufa - Aamal and Duas** ist über `admin_save_reader_content` in einer Transaktion als zwölf eigene, bearbeitbare Lesetexte remote veröffentlicht. Alle sind ausschließlich `place-masjid-kufa` zugeordnet und erscheinen unter **Empfohlene Handlungen**. Die vorherigen Lesetexte für Muslim ibn Aqeel und Hani ibn Urwa bleiben erhalten.
+
+| Lesetext | Slug (ID jeweils `reader-` plus Slug) | Abschnitte | Textgruppen |
+| --- | --- | ---: | ---: |
+| Eintritt in die Kufa-Moschee – Amaal und Duas | `amaal-eintritt-masjid-kufa` | 66 | 59 |
+| Amaal am Maqam Ibrahim und Khidr | `amaal-maqam-ibrahim-khidr-kufa` | 57 | 48 |
+| Amaal an Dakkat al-Qaza und Bayt al-Tasht | `amaal-dakkat-al-qaza-kufa` | 40 | 31 |
+| Dua an Dakkat al-Miraj | `dua-dakkat-al-miraj-kufa` | 18 | 11 |
+| Amaal am Maqam Adam | `amaal-maqam-adam-kufa` | 128 | 117 |
+| Amaal am Maqam Jibril | `amaal-maqam-jibril-kufa` | 43 | 32 |
+| Amaal am Maqam Imam Sajjad | `amaal-maqam-imam-sajjad-kufa` | 57 | 46 |
+| Amaal im Innenhof der Kufa-Moschee | `amaal-innenhof-masjid-kufa` | 34 | 25 |
+| Amaal am Maqam Nuh | `amaal-maqam-nuh-kufa` | 121 | 108 |
+| Amaal am Mihrab von Imam Ali | `amaal-mihrab-imam-ali-kufa` | 21 | 14 |
+| Amaal am Maqam Imam Sadiq | `amaal-maqam-imam-sadiq-kufa` | 19 | 14 |
+| Salat Hajat in der Kufa-Moschee | `salat-hajat-masjid-kufa` | 6 | 0 |
+
+Zusammen 610 Abschnitte mit 505 arabisch/transliteriert/englischen Textgruppen und elf alleinstehenden Basmalas. Einleitungen, Metadaten, Gebetsanweisungen, Wiederholungsangaben, Varianten, Erläuterungen und gekürzte Auszüge sind im jeweiligen Zusammenhang unverändert übernommen. Salat Hajat enthält die mitgelieferten Anweisungen; keine Suren ergänzt. Der alleinstehende Verweis „Munajat of Imam Ali“ bleibt beim Mihrab-Text, ohne erfundenen Volltext. Deutsch bleibt leer.
+
+Die Originaldatei ist an den zwölf Inhaltsüberschriften aufgeteilt vollständig privat gespeichert; vorgeschaltete Webseiten-Navigation erscheint nur im Original. Als Quelle dient die Nutzervorlage; kein Quellenlink ergänzt. Prüfstatus `needs_review` / `pending_rights_review`, ohne Prüfperson/-datum. Die Speicherantwort bestätigt alle zwölf Veröffentlichungen, Abschnittszahlen und Ortszuordnungen. Gemäß fortgeltendem Nutzerwunsch keine Tests, Probeläufe oder Builds ausgeführt. Keine App-, Schema-, Paket- oder native Änderung und kein neuer Clientbuild.
+
+## Inhaltsimport vom 23. November 2026: Sharifa bint al-Hasan am eigenen Schrein in Hilla
+
+Der fehlende **Schrein von Sharifa bint al-Hasan** und **Ziyarat von Sharifa bint al-Hasan (a.)** sind gemeinsam in einer Transaktion über `admin_create_shrine` und `admin_save_reader_content` remote gespeichert. Ort: `custom-sharifa-bint-al-hasan-hilla`, Slug `schrein-custom-sharifa-bint-al-hasan-hilla`, Stadt Hilla, Provinz Babil. Der vorläufige Kartenpunkt `32.4662573, 44.344124` stammt aus dem [Ortsverzeichnis](https://prayertimes.date/mosque/10600); andere Verzeichnisse enthalten abweichende benachbarte Punkte. Historische Zuschreibung und genaue Position bleiben in der Ortsbeschreibung ausdrücklich offen. Kein Bild ergänzt; Ortsstatus `needs_review`.
+
+Der veröffentlichte Lesetext hat die ID `reader-ziyarat-sharifa-bint-al-hasan` und den Slug `ziyarat-sharifa-bint-al-hasan` und ist ausschließlich diesem Schrein zugeordnet. 25 Abschnitte enthalten Titel, Metadaten, biografische Einleitung, alleinstehende Basmala und alle 21 arabisch/transliteriert/englischen Textgruppen unverändert aus der Vorlage. Die Einleitung über Fatima bint al-Imam al-Hasan bleibt Vorlagentext und bestätigt keine geprüfte Identifizierung der am Schrein verehrten Person. Deutsch bleibt leer; die Originaldatei ist vollständig privat gespeichert. Quelle als Nutzervorlage benannt, kein nicht mitgelieferter Volltext-Quellenlink ergänzt. Prüfstatus `needs_review` / `pending_rights_review`, ohne Prüfperson/-datum.
+
+Die Speicherantwort bestätigt Veröffentlichung, 25 Abschnitte und Zuordnung zum eigenen Schrein in Hilla. Gemäß fortgeltendem Nutzerwunsch keine Tests, Probeläufe oder Builds ausgeführt. Keine App-, Schema-, Paket- oder native Änderung und kein neuer Clientbuild.
+
+## Inhaltsimport vom 23. November 2026: Ziyarat Jamia Saghira an vier Imam-Schreinen
+
+**Ziyarat Jamia Saghira** ist über `admin_save_reader_content` remote veröffentlicht: ID `reader-ziyarat-jamia-saghira`, Slug `ziyarat-jamia-saghira`. Der Nutzer hat ausdrücklich die vier Imam-Schreine ausgewählt: `place-imam-ali`, `place-imam-hussain`, `place-kadhimayn` und `place-askari`. Ein gemeinsamer Lesetext erscheint bei allen vier Orten unter **Empfohlene Handlungen** und bleibt im bestehenden Editor bearbeitbar.
+
+31 Abschnitte erhalten alle 24 arabisch/transliteriert/englischen Textgruppen, Titel, zwei Einleitungen, den Videolink, zwei abschließende Anweisungen und den Link zu Salwaat Zarrab Isfahani. Dessen Volltext sowie eine Basmala waren nicht Teil der Vorlage und wurden nicht ergänzt. Webseitenreiter, Trennlinien und Darstellungsartefakte entfallen im Lesetext; Aussprache-Backticks sind ohne Markdown-Escapezeichen erhalten. Die Vorlage ist privat gespeichert; Deutsch bleibt leer. Quelle: [Duas.org: Ziyarat Jamia Saghira](https://www.duas.org/mobile/ziyarat-jamia-saghira.html), mit dem in der Vorlage genannten Werk Man La Yahdharul Faqih von Shaykh al-Saduq in der Quellenangabe. Prüfstatus `needs_review` / `pending_rights_review`, ohne Prüfperson/-datum.
+
+Die Speicherantwort bestätigt Veröffentlichung, 31 Abschnitte und alle vier Ortszuordnungen. Gemäß fortgeltendem Nutzerwunsch keine Tests, Probeläufe oder Builds ausgeführt. Keine App-, Schema-, Paket- oder native Änderung und kein neuer Clientbuild.
+
+## Inhaltsimport vom 23. November 2026: Maytham al-Tammar am eigenen Schrein
+
+Nach erneuter Nutzerfreigabe sind der fehlende **Schrein von Maytham al-Tammar** und **Ziyarat von Maytham al-Tammar** gemeinsam in einer Transaktion über `admin_create_shrine` und `admin_save_reader_content` remote gespeichert. Der Ort hat die ID `custom-maytham-al-tammar` und den Slug `schrein-custom-maytham-al-tammar`, Stadt Kufa, Provinz Najaf. Koordinaten `32.02647495, 44.39522271` und kurze Lagebeschreibung stammen aus der [Ortsquelle](https://islamicpedia.org/shrines/irq-0115?lang=en). Kein Bild ergänzt; der Ort bleibt `needs_review`.
+
+Der veröffentlichte Lesetext hat die ID `reader-ziyarat-maytham-al-tammar` und den Slug `ziyarat-maytham-al-tammar` und ist ausschließlich dem eigenen Schrein zugeordnet. 13 Abschnitte enthalten Titel, Metadaten, alleinstehende Basmala und zehn arabisch/transliteriert/englische Textgruppen. Deutsch bleibt leer. Markdown-Umhüllung und Escapezeichen der Transliteration sind entfernt; der letzte englische Satz endet unverändert wie in der Vorlage mit `marty`. Keine zusätzliche Handlungsanweisung aus der Webquelle ergänzt. Die bereitgestellte Eingabe ist privat gespeichert. Quellenlink: [Duas.org: Ziyarah Maytham al-Tammār](https://www.duas.org/mobile/ziyarat-maitham-tammar.html). Prüfstatus `needs_review` / `pending_rights_review`, ohne Prüfperson/-datum.
+
+Die Speicherantwort bestätigt Veröffentlichung, 13 Abschnitte und Zuordnung zum eigenen Schrein in Kufa. Gemäß fortgeltendem Nutzerwunsch keine Tests, Probeläufe oder Builds ausgeführt. Keine App-, Schema-, Paket- oder native Änderung und kein neuer Clientbuild.
+
+## Inhaltsimport vom 23. November 2026: Muslim ibn Aqeel und Hani ibn Urwa getrennt in Kufa
+
+Die Nutzervorlage ist auf ausdrücklichen Wunsch als drei eigenständige, bearbeitbare Lesetexte in einer Transaktion über `admin_save_reader_content` remote veröffentlicht. Alle sind ausschließlich `place-masjid-kufa` zugeordnet. Für Muslim ibn Aqeel und Hani ibn Urwa waren keine separaten Ortsseiten im gebündelten oder zusätzlichen Ortskatalog vorhanden.
+
+- **Ziyarat von Muslim ibn Aqeel**: ID `reader-ziyarat-muslim-ibn-aqeel`, Slug `ziyarat-muslim-ibn-aqeel`; 71 Abschnitte mit 66 Textgruppen.
+- **Ziyarat von Hani ibn Urwa**: ID `reader-ziyarat-hani-ibn-urwa`, Slug `ziyarat-hani-ibn-urwa`; 21 Abschnitte mit 18 Textgruppen.
+- **Eintrittsziyarat am Schrein von Muslim ibn Aqeel**: ID `reader-eintrittsziyarat-muslim-ibn-aqeel`, Slug `eintrittsziyarat-muslim-ibn-aqeel`; 43 Abschnitte mit 38 Textgruppen, einschließlich der beiden abschließenden Gruppen des unvollständigen Dua-Auszuges.
+
+Arabisch, Transliteration und Englisch einschließlich Metadaten, Einleitungen, aller drei Basmalas, Video-Hinweis und Gebetsanweisung bleiben unverändert. Der abschließende Dua-Auszug ist mit seinen Auslassungszeichen beim Eintrittstext erhalten und nicht vervollständigt. Deutsch bleibt leer. Die Originalvorlage ist entlang der Inhaltsabschnitte aufgeteilt vollständig privat gespeichert; vorgeschaltete Webseiten-Navigation erscheint nur im Original. Als Quelle dient die Nutzervorlage, beim Eintrittstext zusätzlich das darin genannte al-Mazar al-Kabir. Kein Quellenlink erfunden. Prüfstatus `needs_review` / `pending_rights_review`, ohne Prüfperson/-datum.
+
+Gemäß fortgeltendem Nutzerwunsch keine Tests, Probeläufe oder Builds ausgeführt. Die atomare Veröffentlichung ist erfolgreich abgeschlossen. Keine App-, Schema-, Paket- oder native Änderung und kein neuer Clientbuild.
+
+## Inhaltsimport vom 23. November 2026: Dua Hujjat in Samarra
+
+**Dua Hujjat für Imam Mahdi (atfs)** ist über `admin_save_reader_content` remote veröffentlicht, ausschließlich für `place-askari` in Samarra. ID: `reader-dua-hujjat-imam-mahdi`; Slug: `dua-hujjat-imam-mahdi`. Der bestehende Editor kann den Text bearbeiten; er erscheint unter **Empfohlene Handlungen**.
+
+27 Blöcke enthalten elf arabisch/transliteriert/englische Textgruppen einschließlich Salawat am Anfang und Ende sowie Basmala, elf zugehörige Urdu-Hinweise und fünf Titel-/Einleitungs-/Hinweisblöcke. Arabische PDF-Extraktionsfehler sind anhand der [Duas.org-Webfassung](https://www.duas.org/Allahumma.htm) korrigiert. Die [passende PDF](https://www.duas.org/ppt/Dua_Hujjat_Eng_Urdu.pdf) ist als Quellenlink gespeichert und belegt auch das abschließende `muhammadin` statt des abgeschnittenen `muhammadi` der Nutzereingabe. Wiederkehrende PDF-Kopfzeilen und Markdown-Artefakte entfallen im Lesetext. Die Urdu-Zeilen bleiben unverändert als Hinweisblöcke erhalten; kein neues Übersetzungsfeld oder Schema eingeführt. Die ursprüngliche Eingabe bleibt privat gespeichert; Deutsch leer. Prüfstatus `needs_review` / `pending_rights_review`, ohne Prüfperson/-datum.
+
+Gemäß fortgeltendem Nutzerwunsch keine Tests, Probeläufe oder Builds ausgeführt. Die Speicherantwort bestätigt Veröffentlichung, 27 Abschnitte und Zuordnung zu Samarra. Keine App-, Schema-, Paket- oder native Änderung und kein neuer Clientbuild.
+
+## Inhaltsimport vom 23. November 2026: Imam Mahdi in Samarra
+
+**Ziyarat Aal e Yaseen für Imam Mahdi (atfs)** ist über `admin_save_reader_content` remote veröffentlicht, ausschließlich für `place-askari` in Samarra. ID: `reader-ziyarat-aal-e-yaseen-imam-mahdi`; Slug: `ziyarat-aal-e-yaseen-imam-mahdi`. Der Text erscheint unter **Empfohlene Handlungen** und bleibt im bestehenden Editor bearbeitbar.
+
+84 Abschnitte übernehmen alle 77 arabisch/transliteriert/englischen Textgruppen und die Begleittexte unverändert: Titel, Metadaten, Einleitung, Video-Hinweis, alleinstehende Basmala sowie abschließende Überschrift und Erläuterungen. Deutsch bleibt leer. Die Originaleingabe ist vollständig privat gespeichert; als Quelle dient die Nutzervorlage mit den darin genannten Werken Mafatih al-Jinan und al-Ihtijaj. Kein Quellenlink ergänzt. Prüfstatus `needs_review` / `pending_rights_review`, ohne Prüfperson/-datum.
+
+Auf ausdrücklichen Nutzerwunsch keine Tests, Probeläufe oder Builds durchgeführt. Die Speicherantwort bestätigt Veröffentlichung, 84 Abschnitte und die Zuordnung zu Samarra. Keine App-, Schema-, Paket- oder native Änderung und kein neuer Clientbuild.
+
 ## Inhaltsimport vom 14. November 2026: Ziyarat Warith und Dua
 
 Auf ausdrücklichen Wunsch sind beide Texte der nächsten Vorlage getrennt veröffentlicht, jeweils ausschließlich für `place-imam-hussain`: **Ziyarat Warith für Imam Hussain (a.)** (`reader-ziyarat-warith`, Slug `ziyarat-warith`) und **Dua nach Ziyarat Warith** (`reader-dua-nach-ziyarat-warith`, Slug `dua-nach-ziyarat-warith`). Quelle: [Duas.org, Ziyarat Warith und anschließende Dua](https://www.duas.org/ziyarat-waritha-imam-husain.html).
@@ -64,6 +207,8 @@ Der Editor enthält keinen zusätzlichen Knopf „Zur Textübersicht“, keinen 
 Veröffentlichte Importe erscheinen auf allen zugeordneten Ortsseiten gemeinsam mit den bestehenden Einträgen unter **Empfohlene Handlungen**, außerdem in der Suche und in der Merkliste. Eine separate Rubrik „Lesetexte zu diesem Ort“ gibt es nicht. Die Suche berücksichtigt Titel, Orts-/Stadtnamen, Quellen und bereits geladene Textkomponenten. **Als Entwurf zurücknehmen** entfernt den Eintrag aus dem Online-Katalog. Bestehende gebündelte Inhalte wie Ziyarat Ashura werden weiter über die Quelldateien verwaltet und erscheinen nicht als bearbeitbare Importe.
 
 Der Reader bietet unter Anzeigeeinstellungen Deutsch, Englisch oder beide Übersetzungen an. Fehlt die ausgewählte Übersetzung, wird die vorhandene mit DE-/EN-Kennzeichnung angezeigt. Arabisch, Transliteration und Übersetzung behalten getrennte Sichtbarkeit und Schriftgrößen. Kopieren berücksichtigt die sichtbaren Komponenten. Bereits verwendete Backticks in Transliterationen bleiben Aussprachezeichen und werden nicht als Codeformatierung interpretiert.
+
+Redaktionelle Importnotizen aus den Metadaten erscheinen weder im Reader noch auf importierten Ortskarten oder im Kopiertext. Einleitungen und Hinweise innerhalb des Lesetextes bleiben sichtbar. Quellenlisten zeigen standardmäßig keinen Rechteprüfstatus. Vorhandene Quellen-URLs und die zugehörigen Quellentitel sind antippbar; beim Kopieren werden vorhandene URLs mit ausgegeben. Ohne gespeicherte URL bleibt der Quellentitel gewöhnlicher Text.
 
 ## Speicherung und Zugriff
 

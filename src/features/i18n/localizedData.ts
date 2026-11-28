@@ -437,28 +437,6 @@ const recommendedActTranslations: Record<
   string,
   Partial<Record<Language, RecommendedActTranslation>>
 > = {
-  'act-ziyarat-ashura-imam-hussain': {
-    en: {
-      title: 'Read Ziyarat Ashura',
-      shortInstruction:
-        'Read Ziyarat Ashura for Imam Hussain (a.) in the segmented reader view.',
-    },
-    ar: {
-      title: 'قراءة زيارة عاشوراء',
-      shortInstruction: 'اقرأ زيارة عاشوراء للإمام الحسين (ع) في العرض المقسم.',
-    },
-  },
-  'act-two-rakat-imam-hussain': twoRakatPrayerTranslation,
-  'act-ziyarat-arbaeen-imam-hussain': {
-    en: {
-      title: 'Review Ziyarat Arbaeen on 20 Safar',
-      shortInstruction: 'duas.org assigns Ziyarat Arbaeen to 20 Safar.',
-    },
-    ar: {
-      title: 'مراجعة زيارة الأربعين في 20 صفر',
-      shortInstruction: 'ينسب موقع duas.org زيارة الأربعين إلى يوم 20 صفر.',
-    },
-  },
   'act-ziyarah-imam-ali': {
     en: {
       title: 'Review Ziyarat Ameenallah via duas.org',
@@ -471,11 +449,6 @@ const recommendedActTranslations: Record<
         'المصدر: duas.org. يضاف النص الكامل دون اتصال فقط بعد مراجعة الحقوق والمحتوى.',
     },
   },
-  'act-two-rakat-imam-ali': twoRakatPrayerTranslation,
-  'act-two-rakat-abul-fadhl-abbas': twoRakatPrayerTranslation,
-  'act-two-rakat-hur': twoRakatPrayerTranslation,
-  'act-two-rakat-kadhimayn': twoRakatPrayerTranslation,
-  'act-two-rakat-askari': twoRakatPrayerTranslation,
 };
 
 const placeholderTranslations: Record<Language, string> = {
@@ -871,9 +844,13 @@ export function localizePlaces(places: Place[], language: Language) {
 }
 
 export function localizeRecommendedAct(act: RecommendedAct, language: Language): RecommendedAct {
+  const translation = act.type === 'prayer' && act.id.startsWith('act-two-rakat-')
+    ? twoRakatPrayerTranslation[language]
+    : recommendedActTranslations[act.id]?.[language];
+
   return {
     ...act,
-    ...recommendedActTranslations[act.id]?.[language],
+    ...translation,
   };
 }
 

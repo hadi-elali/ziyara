@@ -21,7 +21,7 @@ const slides: {
 }[] = [
   {
     id: 'home',
-    screenshot: require('../../../assets/images/onboarding/home.png'),
+    screenshot: require('../../../assets/images/onboarding/home-licensed.png'),
     features: ['clock', 'alarm', 'people'],
     requiresAccount: true,
   },
@@ -33,12 +33,12 @@ const slides: {
   },
   {
     id: 'map',
-    screenshot: require('../../../assets/images/onboarding/map.png'),
+    screenshot: require('../../../assets/images/onboarding/map-licensed.png'),
     features: ['map', 'location'],
   },
   {
     id: 'place',
-    screenshot: require('../../../assets/images/onboarding/place.png'),
+    screenshot: require('../../../assets/images/onboarding/place-licensed.png'),
     features: ['bookmark', 'location', 'book'],
   },
   {

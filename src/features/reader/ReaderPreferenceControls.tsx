@@ -1,16 +1,19 @@
+import { useMemo } from 'react';
 import { Pressable, StyleSheet, Switch, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
+import type { TextParagraph } from '@/domain/types';
 import { useI18n } from '@/features/i18n/i18n';
+import { availableTranslationLanguages } from '@/features/reader/religious-content-format';
 import { useReaderPreferences } from '@/features/storage/useReaderPreferences';
 import { useTheme } from '@/hooks/use-theme';
 
 const minimumFontScale = 0.85;
 const maximumFontScale = 1.6;
 
-export function ReaderPreferenceControls() {
+export function ReaderPreferenceControls({ paragraphs }: { paragraphs?: readonly TextParagraph[] }) {
   const theme = useTheme();
   const { t } = useI18n();
   const {
@@ -23,6 +26,11 @@ export function ReaderPreferenceControls() {
     setTranslationLanguage,
     setTransliterationFontScale,
   } = useReaderPreferences();
+  const translationLanguages = useMemo(() => paragraphs
+    ? availableTranslationLanguages(paragraphs)
+    : ['de', 'en', 'both'] as const, [paragraphs]);
+  const selectedLanguage = translationLanguages.includes(preferences.translationLanguage)
+    ? preferences.translationLanguage : translationLanguages[0];
 
   return (
     <ThemedView type="surface" style={[styles.panel, { borderColor: theme.border }]}>
@@ -41,17 +49,19 @@ export function ReaderPreferenceControls() {
         onValueChange={setShowTranslation}
         value={preferences.showTranslation}
       />
-      <ThemedText type="smallBold">{t('reader.translationLanguage')}</ThemedText>
-      <View style={styles.languages}>
-        {(['de', 'en', 'both'] as const).map((value) => (
-          <Pressable key={value} accessibilityRole="radio"
-            accessibilityState={{ checked: preferences.translationLanguage === value }}
-            onPress={() => setTranslationLanguage(value)}
-            style={[styles.language, { borderColor: theme.border, backgroundColor: preferences.translationLanguage === value ? theme.accentSoft : theme.surface }]}>
-            <ThemedText type="small">{t(`reader.language.${value}`)}</ThemedText>
-          </Pressable>
-        ))}
-      </View>
+      {translationLanguages.length ? <>
+        <ThemedText type="smallBold">{t('reader.translationLanguage')}</ThemedText>
+        <View style={styles.languages}>
+          {translationLanguages.map((value) => (
+            <Pressable key={value} accessibilityRole="radio"
+              accessibilityState={{ checked: selectedLanguage === value }}
+              onPress={() => setTranslationLanguage(value)}
+              style={[styles.language, { borderColor: theme.border, backgroundColor: selectedLanguage === value ? theme.accentSoft : theme.surface }]}>
+              <ThemedText type="small">{t(`reader.language.${value}`)}</ThemedText>
+            </Pressable>
+          ))}
+        </View>
+      </> : null}
 
       <View style={[styles.divider, { backgroundColor: theme.border }]} />
 

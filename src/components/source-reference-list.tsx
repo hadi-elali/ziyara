@@ -70,7 +70,7 @@ export function SourceReferenceList({
   showLastChecked = true,
   showNotes = false,
   showOpenButton = false,
-  showPolicy = true,
+  showPolicy = false,
   showUrl = true,
   sources,
   titleType = 'smallBold',
@@ -89,7 +89,13 @@ export function SourceReferenceList({
     <View style={styles.list}>
       {sources.map((source) => (
         <View key={source.id} style={styles.item}>
-          <ThemedText type={titleType}>{source.title}</ThemedText>
+          <ThemedText
+            accessibilityRole={source.url ? 'link' : undefined}
+            onPress={source.url ? () => openUrl(source.url!) : undefined}
+            themeColor={source.url ? 'accent' : 'text'}
+            type={titleType}>
+            {source.title}
+          </ThemedText>
           {showNotes ? (
             <ThemedText type="small" themeColor="textSecondary">
               {source.notes}
@@ -113,7 +119,12 @@ export function SourceReferenceList({
             </ThemedText>
           ) : null}
           {showUrl && source.url ? (
-            <ThemedText type="small" themeColor="accent">
+            <ThemedText
+              accessibilityRole="link"
+              onPress={() => openUrl(source.url!)}
+              style={styles.link}
+              type="small"
+              themeColor="accent">
               {source.url}
             </ThemedText>
           ) : null}
@@ -131,6 +142,9 @@ export function SourceReferenceList({
 }
 
 const styles = StyleSheet.create({
+  link: {
+    textDecorationLine: 'underline',
+  },
   actions: {
     alignItems: 'flex-start',
     flexDirection: 'row',

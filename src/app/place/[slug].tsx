@@ -182,7 +182,7 @@ function PlaceImageCarousel({ images }: PlaceImageCarouselProps) {
                 </ThemedText>
               </Pressable>
               {image.source.author ? (
-                <ThemedText type="small">© {image.source.author}</ThemedText>
+                <ThemedText type="small">{image.source.author}</ThemedText>
               ) : null}
               {image.source.license ? (
                 <Pressable
@@ -237,7 +237,7 @@ export default function PlaceDetailScreen() {
   }
 
   const acts = localizeRecommendedActs(
-    getRecommendedActsForPlace(place.id),
+    getRecommendedActsForPlace(place),
     language,
   );
   const bookmarkKey = `place:${place.slug}`;
@@ -280,7 +280,6 @@ export default function PlaceDetailScreen() {
           </ThemedText>
         ) : null}
         <PlaceImageCarousel images={place.images} />
-        {place.sourceUrl ? <Button label={t("shrines.source")} variant="ghost" onPress={() => void Linking.openURL(place.sourceUrl!).catch(() => undefined)} /> : null}
       </Section>
 
       <PlaceRecommendedActs key={place.id} placeId={place.id}>

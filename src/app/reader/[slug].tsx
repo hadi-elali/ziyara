@@ -1,6 +1,6 @@
 import * as Clipboard from 'expo-clipboard';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { ActivityIndicator, FlatList, StyleSheet, View, type ListRenderItemInfo } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -19,9 +19,9 @@ import { ReaderPreferenceControls } from '@/features/reader/ReaderPreferenceCont
 import { ReligiousParagraph } from '@/features/reader/SegmentedReligiousText';
 import { formatVisibleParagraphs, visibleReaderParagraphs } from '@/features/reader/religious-content-format';
 import { useReligiousContent } from '@/features/reader/religious-content-source';
+import { useReaderScrollPosition } from '@/features/reader/useReaderScrollPosition';
 import { useBookmarks } from '@/features/storage/useBookmarks';
 import { useReaderPreferences } from '@/features/storage/useReaderPreferences';
-import { useReadingPosition } from '@/features/storage/useReadingPosition';
 import { MaxContentWidth, Spacing } from '@/constants/theme';
 import type { TextParagraph } from '@/domain/types';
 import { useTheme } from '@/hooks/use-theme';
@@ -32,7 +32,6 @@ export default function ReaderScreen() {
   const { content: rawContent, errorKind, errorMessage, isLoading, refresh } = useReligiousContent(slug);
   const { isBookmarked, toggleBookmark } = useBookmarks();
   const { preferences } = useReaderPreferences();
-  const { loaded: positionsLoaded, positions, saveReadingPosition } = useReadingPosition();
   const { language, t } = useI18n();
   const theme = useTheme();
   const [showDisplaySettings, setShowDisplaySettings] = useState(false);
@@ -40,23 +39,7 @@ export default function ReaderScreen() {
   const visibleParagraphs = useMemo(() => visibleReaderParagraphs(content?.paragraphs ?? [], preferences), [content, preferences]);
   const renderParagraph = useCallback(({ item }: ListRenderItemInfo<TextParagraph>) =>
     <ReligiousParagraph paragraph={item} preferences={preferences} />, [preferences]);
-  const scrollViewRef = useRef<FlatList<TextParagraph>>(null);
-  const restoredSlugRef = useRef<string | null>(null);
-  const initialReadingPosition = content ? (positions[content.slug] ?? 0) : 0;
-
-  useEffect(() => {
-    if (!content || !positionsLoaded || restoredSlugRef.current === content.slug) {
-      return;
-    }
-
-    const slugToRestore = content.slug;
-    const restoreTimeout = setTimeout(() => {
-      restoredSlugRef.current = slugToRestore;
-      scrollViewRef.current?.scrollToOffset({ animated: false, offset: initialReadingPosition });
-    }, 0);
-
-    return () => clearTimeout(restoreTimeout);
-  }, [content, initialReadingPosition, positionsLoaded]);
+  const { listRef, onScroll, onScrollEnd, restoreReadingPosition } = useReaderScrollPosition(content?.slug);
 
   if (!content && isLoading) {
     return (
@@ -90,12 +73,11 @@ export default function ReaderScreen() {
 
   const bookmarkKey = `content:${content.slug}`;
   const sources = content.sources ?? localizeSourceReferences(getSourceReferencesByIds(content.sourceReferences), language);
-  const sourceText = sources.map((source) => source.title).join('\n');
+  const sourceText = sources.map((source) => [source.title, source.url].filter(Boolean).join('\n')).join('\n');
   const copyText = () => {
     const readerText = [
       content.title,
       formatVisibleParagraphs(content.paragraphs, preferences),
-      content.notes,
       sourceText ? `${t('reader.sourcesShareTitle')}\n${sourceText}` : undefined,
     ]
       .filter(Boolean)
@@ -108,7 +90,7 @@ export default function ReaderScreen() {
       <Stack.Screen options={{ title: content.title }} />
       <FlatList
         key={content.slug}
-        ref={scrollViewRef}
+        ref={listRef}
         data={visibleParagraphs}
         renderItem={renderParagraph}
         keyExtractor={paragraphKey}
@@ -120,24 +102,12 @@ export default function ReaderScreen() {
         removeClippedSubviews={false}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
-        scrollEventThrottle={500}
+        scrollEventThrottle={16}
         ListEmptyComponent={<ThemedText themeColor="textSecondary">{t('reader.noVisibleText')}</ThemedText>}
-        onContentSizeChange={() => {
-          if (!positionsLoaded || restoredSlugRef.current === content.slug) {
-            return;
-          }
-
-          restoredSlugRef.current = content.slug;
-          scrollViewRef.current?.scrollToOffset({
-            animated: false,
-            offset: positions[content.slug] ?? 0,
-          });
-        }}
-        onScroll={(event) => {
-          if (restoredSlugRef.current === content.slug) {
-            saveReadingPosition(content.slug, event.nativeEvent.contentOffset.y);
-          }
-        }}
+        onContentSizeChange={restoreReadingPosition}
+        onScroll={onScroll}
+        onScrollEndDrag={onScrollEnd}
+        onMomentumScrollEnd={onScrollEnd}
         ListHeaderComponent={<View style={styles.header}>
           <View
             style={[
@@ -171,7 +141,7 @@ export default function ReaderScreen() {
           {showDisplaySettings ? (
             <View style={styles.settingsSection}>
               <ThemedText type="heading">{t('reader.displaySettings')}</ThemedText>
-              <ReaderPreferenceControls />
+              <ReaderPreferenceControls paragraphs={rawContent?.paragraphs ?? []} />
             </View>
           ) : null}
         </View>}
@@ -181,16 +151,9 @@ export default function ReaderScreen() {
               styles.infoCard,
               { backgroundColor: theme.surface, borderColor: theme.border },
             ]}>
-            {content.notes.trim() ? <>
-              <View style={styles.infoSection}>
-                <ThemedText type="heading">{t('reader.notes')}</ThemedText>
-                <ThemedText themeColor="textSecondary">{content.notes}</ThemedText>
-              </View>
-              <View style={[styles.divider, { backgroundColor: theme.border }]} />
-            </> : null}
             <View style={styles.infoSection}>
               <ThemedText type="heading">{t('reader.sources')}</ThemedText>
-              <SourceReferenceList showLastChecked={false} showUrl={false} sources={sources} />
+              <SourceReferenceList showLastChecked={false} showPolicy={false} sources={sources} />
             </View>
           </View>
         }
@@ -243,8 +206,5 @@ const styles = StyleSheet.create({
   },
   infoSection: {
     gap: Spacing.two,
-  },
-  divider: {
-    height: StyleSheet.hairlineWidth,
   },
 });

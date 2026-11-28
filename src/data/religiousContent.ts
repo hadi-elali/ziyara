@@ -1,12 +1,12 @@
 import type { ReligiousContent } from '@/domain/types';
 import { ziyaratAshuraParagraphs } from '@/data/ziyaratAshura';
 
-const placeholder =
+export const religiousContentPlaceholder =
   'Volltext wird nach Rechte- und Inhaltsprüfung ergänzt. Quelle siehe unten.';
 const placeholderParagraph = {
-  arabic: placeholder,
-  transliteration: placeholder,
-  translation_de: placeholder,
+  arabic: religiousContentPlaceholder,
+  transliteration: religiousContentPlaceholder,
+  translation_de: religiousContentPlaceholder,
 };
 
 export const religiousContent: ReligiousContent[] = [

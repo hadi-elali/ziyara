@@ -26,7 +26,6 @@ export function PlaceRecommendedActs({ placeId, children }: { placeId: string; c
     </> : null}
     {visible.map((content) => <Card key={content.id} onPress={() => router.push(readerRoute(content.slug))}>
       <ThemedText type="heading">{content.title}</ThemedText>
-      {content.notes ? <ThemedText type="small" themeColor="textSecondary">{content.notes}</ThemedText> : null}
     </Card>)}
     {children}
   </Section>;
