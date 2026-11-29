@@ -122,6 +122,7 @@ describe('offline storage', () => {
     expect(AsyncStorage.setItem).toHaveBeenCalledWith(
       'ziyara.reader.preferences',
       JSON.stringify({
+        translationLanguage: 'de',
         arabicFontScale: 1.3,
         showArabic: true,
         showTranslation: false,

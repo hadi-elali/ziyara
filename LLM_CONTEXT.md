@@ -1,6 +1,6 @@
 # Ziyarah – verbindlicher Projektkontext für LLMs
 
-Stand: 27. November 2026
+Stand: 29. November 2026
 
 ## Zweck und Pflege
 
@@ -22,6 +22,22 @@ Wenn Dokumentation und Code voneinander abweichen, den Code prüfen, die richtig
 Ziyarah ist eine produktionsorientierte Expo-App für eine schiitische Ziyarah-Reise in den Irak. Die gesamte App benötigt eine gültige Supabase-Anmeldung; ohne Session bleiben ausschließlich Login, Registrierung und Passwort-Recovery erreichbar. Der lokal gebündelte Katalog enthält wichtige Städte und Orte, Karteninformationen, Suche, Merkliste und religiöse Reader-Inhalte. Die App bietet Deutsch, Englisch und Arabisch, Light/Dark Mode sowie administrative Gruppenfunktionen: dauerhafte Notfallmeldungen mit optionalem einmaligem Standort und Push, Tagesprogramme, Karten- und Navigationsziele, Buswahl, Gruppen mit mehreren Leitern, Familienzuordnung und zustimmungsbasierte Standortanfragen, Weckruf, verpflichtende Statusabfragen, anonyme Fragerunden und Benutzerverwaltung einschließlich endgültiger Kontolöschung durch Admins. Passwort-Recovery und sichere Eigenkonto-Löschung sind implementiert. Religiöse, historische und ortsbezogene Inhalte bleiben bis zu einer qualifizierten Prüfung sichtbar als `needs_review` markiert.
 
 ## Aktueller Funktionsumfang
+
+### Leere Lesekarten auf iOS und Android vom 29. November 2026
+
+Auf dem iPhone-17-Simulator war Katalogversion 1 mit allen 66 Texten gespeichert. Die geöffnete Abschiedsziyarat (Wida) für Imam Hussain enthielt 145 Absätze. Der ältere installierte iOS-Build enthielt die native Ansicht `EnrichedMarkdownText` noch nicht. Sichtbar waren nur die Karten und deren Sprachkennzeichnung.
+
+`FormattedReaderText` prüft auf iOS und Android mit `UIManager.hasViewManagerConfig`, ob die native Markdown-Ansicht registriert ist. Fehlt sie, rendert die bereits vorhandene Bibliothek `react-native-markdown-display` die Absätze mit React-Native-Textkomponenten. Der Reader und die redaktionelle Vorschau verwenden dieselbe Darstellung. Die Datenbankversion musste dafür nicht erhöht werden.
+
+Auf demselben iPhone-Simulator waren Arabisch, Umschrift und englische Übersetzung sowohl im alten Build nach dem JavaScript-Update als auch im neu installierten nativen Debug-Build sichtbar. Der gespeicherte Katalog blieb erhalten. 813 Jest-Tests, 30 gezielte Tests mit Android-Preset, TypeScript sowie die Expo-Exporte für Android, iOS und Web bestanden. Ein praktischer Android-Gerätetest steht aus. Expo Doctor meldet die neun bekannten SDK-Patchabweichungen.
+
+### Vollständiger Offline-Katalog für Lesetexte vom 28. November 2026
+
+Der `ReaderCatalogProvider` startet den Abgleich beim Öffnen der App. Die auf Supabase angewandte Migration `20261128000000_version_published_reader_catalog.sql` führt die Version aller veröffentlichten Lesetexte in `reader_catalog_version`. Änderungen an veröffentlichten Datensätzen und Rücknahmen erhöhen sie in derselben Datenbanktransaktion. Der Client lädt bei fehlender oder abweichender lokaler Version alle Seiten der Ansicht `published_reader_documents` und prüft die Version vor dem Speichern erneut. Suche, Ortsseiten, Merkliste und Reader verwenden anschließend denselben lokalen Stand. Eine Veröffentlichung oder Rücknahme im eigenen Editor stößt ebenfalls einen Versionsabgleich an.
+
+Nach einem Offline-Neustart mit gespeicherter Sitzung führt **Gespeicherte Lesetexte** von der fehlgeschlagenen Profil- oder Statusprüfung in die lokale Textauswahl. Eine bekannte aktive Pflichtabfrage hat weiter Vorrang. Bereits geladene Texte bleiben bei Netzwerk- und Speicherfehlern lesbar. Die früheren Mengenbegrenzungen und Einzelabrufe beim Öffnen eines Textes entfallen.
+
+Im Browser mit einem frischen Speicher und lesendem Zugriff auf das verknüpfte Supabase-Projekt wurden bei Version 1 alle 66 veröffentlichten Texte mit 3.374 Absätzen gespeichert. Beim zweiten Start erschien genau eine Versionsabfrage. Ein weiterer Start mit simulierter Sitzung und gesperrter Backendverbindung öffnete eine zuvor ungelesene Dua aus dem lokalen Speicher. Alle 807 Jest-Tests und 14 transaktionale SQL-Prüfungen bestehen, ebenso TypeScript und die Expo-Exporte für iOS, Android und Web. Expo Doctor meldet neun bestehende SDK-57-Patchabweichungen. Der Test auf einem physischen Gerät und die Auslieferung des Clients stehen aus.
 
 ### Übersetzungsschlüssel im Reader behoben vom 27. November 2026
 
@@ -68,7 +84,8 @@ Ziyarah ist eine produktionsorientierte Expo-App für eine schiitische Ziyarah-R
 ### Scroll-Ereignisse und Leseposition im Reader vom 24. November 2026
 
 - Die Dua-/Ziyarat-`FlatList` verwendet `scrollEventThrottle={16}` statt `500`. Die vorherige absichtliche Drosselung konnte die React-Native-Warnung zu langsamen Listenupdates selbst auslösen: Die installierte `VirtualizedList` prüft bei langen Listen auf zwei aufeinanderfolgende Ereignisabstände über 500 ms. Die bestehenden memoisierten Absatzkarten und das virtuelle Renderfenster bleiben erhalten.
-- `src/features/reader/useReaderScrollPosition.ts` trennt Scroll-Ereignisse vom persistenten React-Zustand. Laufende Offsets bleiben in Refs; nach 500 ms Pause sowie bei Drag-/Momentum-Ende, Dokumentwechsel, Unmount und App-Unterbrechung wird der letzte Wert gesichert. Damit erzeugen fortlaufende Scroll-Ereignisse keine Lesepositions-Updates im Store und keine dadurch ausgelösten Bildschirm-Render oder AsyncStorage-Schreibvorgänge. Gespeicherte Positionen werden weiterhin einmal pro geöffnetem Dokument restauriert; negativer Overscroll wird als null gespeichert.
+- Seit dem 28. November 2026 beginnen Duas (`type: 'dua'`) bei jedem Öffnen am Textanfang, auch wenn eine ältere App-Version eine Leseposition gespeichert hat.
+- Für die übrigen Texttypen stellt `src/features/reader/useReaderScrollPosition.ts` die Leseposition einmal pro geöffnetem Dokument wieder her. Laufende Offsets bleiben in Refs. Nach 500 ms Pause sowie bei Drag-/Momentum-Ende, Dokumentwechsel, Unmount und App-Unterbrechung wird der letzte Wert gesichert. Negativer Overscroll wird als null gespeichert.
 - Prüfung: zehn gezielte Reader-Tests, TypeScript, Web-Export und Diffprüfung bestehen. Lint meldet ausschließlich den bekannten ungenutzten Home-AsyncStorage-Import. Der lokale Expo-Abgleich besteht mit Offline-Hinweis. Nach dem an der Netzwerksperre gescheiterten Erstversuch besteht Online-Doctor 20/21 Checks; ausschließlich neun bereits vorhandene SDK-57-Patchabweichungen bleiben (`@expo/ui`, `expo`, `expo-constants`, `expo-glass-effect`, `expo-linking`, `expo-location`, `expo-notifications`, `expo-router`, `expo-splash-screen`). Keine Abhängigkeit, native Konfiguration, Datenbank oder religiöser Inhalt geändert; aktualisierten JavaScript-Client laden. Praktische Scrollprüfung auf einem nativen Gerät steht aus.
 
 ### Titel- und Typmetadaten im gesamten Lesetextkatalog bereinigt vom 24. November 2026
@@ -962,9 +979,9 @@ AppErrorBoundary
                                                 └── RootNavigation
 ```
 
-Die Reihenfolge ist relevant: Bus-, Reisegruppen-, Tagesprogramm-, Generalalarm-, Reiseziel-, Gruppen- und Fragerundenfunktionen benötigen den Auth-State; Gruppen und Weckrufe benötigen keine aktive Fahrt. Ohne Session überspringen private Provider Tabellenabfragen und Realtime-Kanäle und entfernen lokale Generalalarm-Erinnerungen. Der historisch benannte `TripGuidanceProvider` lädt ausschließlich reiseunabhängige Kartenorte. Der Root-Navigator wartet auf lokal gespeicherte Sprache und Darstellung und schützt anschließend alle App-Inhalte mit Session-/Profil-Guards. Während des initialen Auth-Ladens ist nur der interne Startfallback beziehungsweise der Anmeldeablauf verfügbar. Ohne Session ist Login das normale Ziel, einschließlich direkter Katalog-, Intro-, Notfall- und unbekannter Links. Die äußeren Expo-Systemseiten sind per App-Konfiguration abgeschaltet; eine eigene geschützte `+not-found`-Route übernimmt unbekannte Links. Der native Splash wird erst freigegeben, wenn der tatsächliche zulässige Startscreen bereit ist; nach dem ersten Ausblenden wird er nicht erneut aktiviert.
+Die Reihenfolge ist relevant: Bus-, Reisegruppen-, Tagesprogramm-, Generalalarm-, Reiseziel-, Gruppen- und Fragerundenfunktionen benötigen den Auth-State; Gruppen und Weckrufe benötigen keine aktive Fahrt. Ohne Session überspringen private Provider Tabellenabfragen und Realtime-Kanäle und entfernen lokale Generalalarm-Erinnerungen. Der historisch benannte `TripGuidanceProvider` lädt ausschließlich reiseunabhängige Kartenorte. Der Root-Navigator lädt zunächst lokale Sprache und Darstellung und prüft die bestehende Anmeldung. Geschützte App-Inhalte erfordern eine geprüfte Session. Ohne Session führen direkte Katalog-, Notfall- und unbekannte Links unter Android und iOS zu Intro und Login. Im Web führen sie direkt zum Login. Die äußeren Expo-Systemseiten sind per App-Konfiguration abgeschaltet; eine eigene geschützte `+not-found`-Route übernimmt unbekannte Links. Der native Splash wird erst auf dem zulässigen Startscreen ausgeblendet.
 
-`OnboardingProvider` startet bei jedem Root-Mount unbestätigt. Erst eine erfolgreich geprüfte Anmeldung gibt das Video-Intro frei; Login und Registrierung markieren es nicht vorzeitig als abgeschlossen. Die Sprachwahl beziehungsweise später „Weiter“ oder Videoende führt nach Abschluss der Pflichtabfrage-Startprüfung direkt zum zulässigen Ziel. Tabs und Check-in bleiben während des Intros gesperrt. Verifizierte Notfallziele bleiben unabhängig vom Intro und der Pflichtabfrage erreichbar. Ohne Blockade öffnet Home; ein Profilfehler oder eine tatsächliche Pflichtabfrage öffnet den wiederholbaren Check-in. Während Auth-/Profilwechseln verhindern die Root-Guards private Inhaltsblitzer. Erfolgreich geladene benutzergebundene Tagesprogramm- und Reiseziel-Caches bleiben für angemeldete Konten bei Hintergrundfehlern sichtbar; ein initialer Kontoprüffehler gibt sie nicht für die Navigation frei. Bus-, Gruppen-, Tagesprogramm-, Reiseziel- und Fragerundenabfragen verzögern den Start weiterhin nicht zusätzlich.
+`OnboardingProvider` startet bei jedem Root-Mount unbestätigt. Unter Android und iOS erscheinen Video und einmalige Sprachauswahl auch ohne Konto. Danach öffnet der normale Start den Login. Direkte Aufrufe von Login und Registrierung zeigen das Intro vor dem jeweiligen Formular und behalten dabei ihre Rücksprungparameter. Nach der Anmeldung ist das Intro für diesen Start bereits abgeschlossen. Im Web öffnet das Intro nach erfolgreicher Kontoprüfung. Bei einer gespeicherten Anmeldung wartet der Übergang aus dem Video bei Bedarf auf die Pflichtabfrage. Danach öffnet Home oder Check-in. Profilfehler zeigen den wiederholbaren Check-in. Verifizierte Notfallziele und Passwort-Recovery bleiben unabhängig vom Intro erreichbar. Während Auth-/Profilwechseln verhindern die Root-Guards private Inhaltsblitzer. Erfolgreich geladene benutzergebundene Tagesprogramm- und Reiseziel-Caches bleiben für angemeldete Konten bei Hintergrundfehlern sichtbar; ein initialer Kontoprüffehler gibt sie nicht für die Navigation frei. Bus-, Gruppen-, Tagesprogramm-, Reiseziel- und Fragerundenabfragen verzögern den Start weiterhin nicht zusätzlich.
 
 `AppErrorBoundary` verwendet absichtlich keine Theme-, I18n-, Auth- oder Netzwerkabhängigkeit, damit der Fallback auch bei einem Providerfehler rendern kann. Die Fehlergrenze arbeitet vollständig lokal; externes Crash-Reporting ist nicht Bestandteil der App.
 
@@ -983,8 +1000,8 @@ Die Hauptnavigation verwendet weiterhin Expo Router Native Tabs. Auf Android üb
 | Route | Zugriff | Zweck |
 | --- | --- | --- |
 | `/startup` | interner Fallback während des initialen Auth-/Pflichtabfrage-Ladens | Logo ohne Header bis zur endgültigen Startentscheidung |
-| `/onboarding` | geprüfte Session; beim Erststart bis zur Sprachwahl, danach bis „Weiter“ beziehungsweise Videoende | Video mit automatischem Übergang und sofort sichtbarem Weiter; Sprachauswahl ausschließlich beim ersten Start |
-| `/login`, `/register` | öffentlich; vorhandene Session wird weitergeleitet | Anmeldung und Registrierung |
+| `/onboarding` | bis zum Introabschluss; auf Android und iOS auch ohne Session, im Web nach erfolgreicher Kontoprüfung | Video mit einmaliger Sprachauswahl, später mit „Weiter“ und automatischem Übergang am Videoende |
+| `/login`, `/register` | öffentlich; auf Android und iOS erscheint das Formular nach dem Intro | Anmeldung und Registrierung in der gewählten Sprache |
 | `/forgot-password` | öffentlich | neutral formulierter Versand eines Recovery-Links |
 | `/reset-password` | öffentlich; nur mit gültiger Recovery-Session änderbar | neues Passwort setzen und danach lokale Session entfernen |
 | `/(tabs)` | geprüfte Session; keine unbeantwortete blockierende Gruppenabfrage | Hauptnavigation |
@@ -995,7 +1012,7 @@ Die Hauptnavigation verwendet weiterhin Expo Router Native Tabs. Auf Android üb
 | Tab `/settings` | wie Tabs | Theme, Sprache, Mitteilungen und Reader; Konto-/Adminaktionen fordern eine Anmeldung an |
 | `/city/[city]` | geprüfte Session, nicht blockiert | Orte einer Stadt |
 | `/place/[slug]` | geprüfte Session, nicht blockiert | Ortsdetail |
-| `/reader/[slug]` | geprüfte Session, nicht blockiert | religiöser Reader |
+| `/reader/[slug]` | regulär freigegebene Sitzung oder gespeicherte Sitzung mit Lesetexten bei Verbindungsausfall ohne bekannte aktive Pflichtabfrage | religiöser Reader |
 | `/account` | Session, nicht blockiert | Kontodaten, Personenzahl und Kofferanzahl |
 | `/bus` | Session; aktive Fahrt und verfügbare Busse, ausschließlich eigene Teilnehmerzuordnung | Eigenen Bus wählen und wechseln sowie „Im Bus“/„Noch nicht im Bus“ melden; ohne Boardingrunde |
 | `/alarm` | Session | Unabhängiger Weckruf mit einmaliger Bestätigung |
@@ -1059,6 +1076,7 @@ Verbindliche Inhaltsregeln:
 | `ziyara.bookmarks` | Keys wie `place:<slug>` und `content:<slug>` |
 | `ziyara.shrine-places.v1` | Validierte zusätzliche Schreine aus `shrine_places`; ergänzt den gebündelten Offline-Katalog, keine Formularentwürfe |
 | `ziyara.reader.preferences` | Sichtbarkeit und getrennte Schriftgrößen für Arabisch, Transliteration und deutsche Übersetzung; ältere Werte werden validiert migriert |
+| `ziyara.reader.v2.<Projekt>` | Vollständiger veröffentlichter Lesekatalog mit Version. Nativ liegen die Daten im Dokumentverzeichnis und AsyncStorage enthält den Zeiger auf die aktive Datei. Im Web speichert IndexedDB den Katalog in einer Transaktion. |
 | `ziyara.reader.positions` | Scrolloffset je Reader-Slug |
 | `ziyara.trip-guidance.outbox` (Legacy) | frühere Treffpunktmeldungen; wird vom aktuellen Client weder geladen noch übertragen |
 | `ziyara.notifications.disabled` | ob Push-Mitteilungen und lokale Generalalarm-Erinnerungen auf diesem Gerät ausdrücklich ausgeschaltet sind |
@@ -1108,8 +1126,8 @@ Aktuelle Tabellen:
 - `trip_groups` (Legacy): benannte Untergruppen der aktiven Fahrt mit genau einer kontogebundenen Reisezuordnung als Anführer.
 - `trip_group_members`: atomare Zuordnung kontogebundener Reisezuordnungen zu höchstens einer Untergruppe.
 - `trip_group_location_requests`: genau eine aktuelle, zustimmungsbasierte Standortanfrage je Untergruppe mit `pending`, `shared` oder `declined` und kurzzeitig lesbaren Koordinaten.
-- `religious_contents`: Metadaten, Quellen-, Rechte- und Prüfstatus für optional serverseitig veröffentlichte Reader-Inhalte.
-- `religious_text_paragraphs`: eindeutig positionierte Absätze; Arabisch, Transliteration und deutsche Übersetzung liegen untrennbar in derselben Zeile.
+- `religious_contents` speichert Volltext, optionale geordnete Blöcke, Metadaten, Quellen und Prüfstatus pro Lesetext. Private Importoriginale liegen in `religious_content_imports`.
+- `reader_catalog_version` enthält die gemeinsame Katalogversion. Die Ansicht `published_reader_documents` liefert für den Download pro veröffentlichtem Text entweder die bearbeiteten Blöcke oder den einfachen Volltext.
 
 Die neue Gruppen-/Weckrufmigration ergänzt sechs Tabellen; bestehende Tabellen bleiben für historische Daten und ältere Clients erhalten. Die zuvor bestehenden Tabellen bleiben vollständig erhalten; ebenso `profiles.id`, `profiles.user_id`, `group_check_responses.id` und `member_type`.
 

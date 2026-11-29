@@ -8,6 +8,11 @@ import { Button } from '@/components/ui/button';
 import type { Place } from '@/domain/types';
 import { mapShrinePlace } from '@/features/places/shrine-data';
 
+const mockRefreshCatalog = jest.fn(async () => undefined);
+jest.mock('@/features/reader/reader-catalog', () => ({
+  useReaderCatalog: () => ({ refreshAfterPublication: mockRefreshCatalog }),
+}));
+
 let mockAdditionalPlaces: Place[] = [];
 
 const mockList = jest.fn<() => Promise<unknown[]>>();
@@ -77,6 +82,7 @@ it('imports a full source and saves all aligned components in a private draft', 
   mockSave.mockImplementation(async (draft) => ({ id: draft.id, title: draft.title, slug: draft.slug,
     is_published: false, updated_at: '2026-11-13T12:00:00Z' } as Awaited<ReturnType<typeof saveReaderDraft>>));
   await tap('contentImport.saveDraft');
+  expect(mockRefreshCatalog).not.toHaveBeenCalled();
   expect(mockSave).toHaveBeenCalledWith(expect.objectContaining({
     title: 'A complete title', slug: 'a-complete-title', placeIds: ['place-imam-hussain'],
     rawText: 'نص تجريبي\nlatin sample\nEnglish sample',
@@ -89,6 +95,7 @@ it('saves pasted German as German when its language is selected before the first
   await act(async () => renderer.root.findAllByProps({ accessibilityRole: 'checkbox', accessibilityLabel: 'contentImport.de' })[0].props.onPress());
   await input('contentImport.raw', 'نص تجريبي\n*latin sample*\nDeutsches Beispiel');
   await tap('contentImport.publish');
+  expect(mockRefreshCatalog).toHaveBeenCalledTimes(1);
   expect(mockSave).toHaveBeenCalledWith(expect.objectContaining({ translationLanguage: 'de',
     paragraphs: [expect.objectContaining({ arabic: 'نص تجريبي', transliteration: 'latin sample', translation_de: 'Deutsches Beispiel', translation_en: '' })],
   }), true);

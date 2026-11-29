@@ -16,6 +16,7 @@ import { useAuth } from '@/features/auth/auth-context';
 import { useI18n } from '@/features/i18n/i18n';
 import { localizeCityName, localizePlace } from '@/features/i18n/localizedData';
 import { getOriginalErrorMessage } from '@/features/network/supabase-read';
+import { useReaderCatalog } from '@/features/reader/reader-catalog';
 import { SegmentedReligiousText } from '@/features/reader/SegmentedReligiousText';
 import { defaultReaderPreferences } from '@/features/storage/useReaderPreferences';
 import { useTheme } from '@/hooks/use-theme';
@@ -79,6 +80,7 @@ export function AdminContentImportPanel() {
   const { places: allPlaces } = usePlaceCatalog();
   const navigation = useNavigation();
   const { profile } = useAuth();
+  const { refreshAfterPublication } = useReaderCatalog();
   const { t, language } = useI18n();
   const theme = useTheme();
   const [rows, setRows] = useState<ReligiousContentRecord[]>([]);
@@ -204,6 +206,7 @@ export function AdminContentImportPanel() {
     setLoading(false);
     try {
       const saved = await saveReaderDraft(prepared, publish);
+      if (publish || prepared.wasPublished) void refreshAfterPublication();
       if (request === sequence.current) {
         setRows((current) => [saved, ...current.filter((row) => row.id !== saved.id)]);
         start(newReaderDraft());

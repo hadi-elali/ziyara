@@ -886,6 +886,12 @@ export type Database = {
         Update: never;
         Relationships: [];
       };
+      reader_catalog_version: {
+        Insert: { id?: number; version?: number };
+        Row: { id: number; version: number };
+        Update: { version?: number };
+        Relationships: [];
+      };
       religious_contents: {
         Insert: {
           body?: string;
@@ -1248,7 +1254,9 @@ export type Database = {
         };
       };
     };
-    Views: Record<string, never>;
+    Views: {
+      published_reader_documents: { Row: ReligiousContentRecord; Relationships: [] };
+    };
     Functions: {
       admin_create_shrine: {
         Args: { p_entry: { id: string; name: string; city: string; province: string; description: string;

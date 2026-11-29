@@ -7,11 +7,13 @@ import RootLayout from '@/app/_layout';
 import CheckInScreen from '@/app/check-in';
 import LoginScreen from '@/app/login';
 import RegisterScreen from '@/app/register';
+import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import type { GroupCheck } from '@/domain/database';
 import { AuthFormScreen } from '@/features/auth/AuthFormScreen';
+import OnboardingScreen from '@/features/onboarding/OnboardingScreen';
 
-const mockRouter = { back: jest.fn(), canGoBack: jest.fn(() => false), replace: jest.fn() };
+const mockRouter = { push: jest.fn(), back: jest.fn(), canGoBack: jest.fn(() => false), replace: jest.fn() };
 let mockPathname = '/';
 let mockReturnTo: string | undefined;
 
@@ -31,6 +33,14 @@ const mockCheck = {
   refresh: jest.fn<() => Promise<void>>(async () => undefined),
   respond: jest.fn(async (_checkId: number, _answer: boolean) => ({ error: null })),
 };
+const mockReaderCatalog = {
+  contents: [] as { id: string; slug: string; title: string; paragraphs: unknown[] }[],
+  errorKind: null as string | null,
+};
+jest.mock('@/features/reader/reader-catalog', () => ({
+  ReaderCatalogProvider: ({ children }: PropsWithChildren) => children,
+  useReaderCatalog: () => mockReaderCatalog,
+}));
 let mockHomeLocked = false;
 let mockHasCompletedOnboarding = true;
 
@@ -125,6 +135,7 @@ jest.mock('@/components/themed-text', () => ({ ThemedText: () => null }));
 jest.mock('@/components/ui/button', () => ({ Button: () => null }));
 jest.mock('@/components/ui/symbol-icon', () => ({ SymbolIcon: () => null }));
 jest.mock('@/features/auth/AuthFormScreen', () => ({ AuthFormScreen: () => null }));
+jest.mock('@/features/onboarding/OnboardingScreen', () => ({ __esModule: true, default: () => null }));
 jest.mock('@/hooks/use-theme', () => ({
   useTheme: () => ({ accent: '#000000', background: '#ffffff' }),
 }));
@@ -162,6 +173,8 @@ describe('root startup route guards', () => {
       hardwareBack = handler;
       return { remove: removeBackListener };
     });
+    mockReaderCatalog.contents = [];
+    mockReaderCatalog.errorKind = null;
     mockHomeLocked = false;
     mockHasCompletedOnboarding = true;
     Object.assign(mockAuth, { hasProfileError: false, isAdmin: false, isLoading: true, session: { user: { id: 'restored-user' } } });
@@ -176,7 +189,7 @@ describe('root startup route guards', () => {
   });
   afterAll(() => { actGlobal.IS_REACT_ACT_ENVIRONMENT = originalActEnvironment; });
 
-  it('wartet vor dem Intro auf eine gültige Anmeldung und hält Home und Pflichtabfrage verborgen', async () => {
+  it('prüft eine gespeicherte Sitzung und hält Home und Pflichtabfrage bis nach dem Intro verborgen', async () => {
     mockHasCompletedOnboarding = false;
     expect((await renderNavigation())[0]).toBe('startup');
 
@@ -254,6 +267,28 @@ describe('root startup route guards', () => {
     expect((await renderNavigation())[0]).toBe('check-in');
   });
 
+  it('öffnet beim Offline-Kaltstart gespeicherte Texte mit bestehender Sitzung', async () => {
+    mockHasCompletedOnboarding = false;
+    Object.assign(mockAuth, { isLoading: false, hasProfileError: true });
+    mockReaderCatalog.contents = [{ id: 'offline', slug: 'offline', title: 'Offline sample', paragraphs: [{}] }];
+    mockReaderCatalog.errorKind = 'offline';
+    const routes = await renderNavigation();
+    expect(routes[0]).toBe('check-in');
+    expect(routes).toContain('reader/[slug]');
+    expect(routes).not.toContain('(tabs)');
+    await act(async () => { renderer!.update(<CheckInScreen />); });
+    const button = renderer!.root.findAllByType(Button).find((item) => item.props.label === 'reader.savedTexts');
+    expect(button).toBeDefined();
+    await act(async () => button!.props.onPress());
+    const card = renderer!.root.findByType(Card);
+    await act(async () => card.props.onPress?.());
+    expect(mockRouter.push).toHaveBeenCalledWith('/reader/offline');
+    mockCheck.activeCheck = { id: 1 } as GroupCheck;
+    expect(await renderNavigation()).not.toContain('reader/[slug]');
+    mockAuth.session = null;
+    expect(await renderNavigation()).not.toContain('reader/[slug]');
+  });
+
   it('wartet beim Admin-Push-Einstieg mit leerem Cache auf die aktuelle Abfrage und kehrt nach der Antwort zurück', async () => {
     Object.assign(mockAuth, { isAdmin: true, isLoading: false });
     mockReturnTo = '/admin/status';
@@ -288,13 +323,16 @@ describe('root startup route guards', () => {
   });
 
   it.each(['/', '/map', '/onboarding', '/city/najaf', '/reader/example', '/disclaimer', '/admin', '/emergency', '/emergency-dashboard', '/_sitemap', '/unknown-link'])(
-    'beschränkt abgemeldete Benutzer auch über Direktlinks auf %s auf die Anmeldung', async (pathname) => {
+    'zeigt abgemeldeten Benutzern bei %s zuerst das Intro und danach den Anmeldeablauf', async (pathname) => {
     mockPathname = pathname;
     mockHasCompletedOnboarding = false;
     mockAuth.session = null;
     mockAuth.isLoading = false;
-    const routes = await renderNavigation();
-    expect(routes).toEqual(['login', 'register', 'forgot-password', 'reset-password']);
+    const authRoutes = ['login', 'register', 'forgot-password', 'reset-password'];
+    expect(await renderNavigation()).toEqual(['onboarding', ...authRoutes]);
+
+    mockHasCompletedOnboarding = true;
+    expect(await renderNavigation()).toEqual(authRoutes);
   });
 
   it('entfernt nach einer Kontolöschung alle Inhalte und Einführungen sofort aus dem Navigator', async () => {
@@ -305,13 +343,20 @@ describe('root startup route guards', () => {
     expect(await renderNavigation()).toEqual(['login', 'register', 'forgot-password', 'reset-password']);
   });
 
-  it.each(['login', 'register'] as const)('öffnet nach der ersten Anmeldung über %s das freigegebene Intro statt des gesperrten Home', async (authScreen) => {
-    jest.replaceProperty(Platform, 'OS', 'ios');
+  it.each(['login', 'register'] as const)('zeigt das Intro vor dem Formular für %s und spielt es nach der Anmeldung nicht erneut', async (authScreen) => {
+    jest.replaceProperty(Platform, 'OS', authScreen === 'register' ? 'ios' : 'android');
     mockPathname = `/${authScreen}`;
     mockHasCompletedOnboarding = false;
     Object.assign(mockAuth, { isLoading: false, session: null });
     await renderNavigation(authScreen);
+    expect(renderer!.root.findAllByType(OnboardingScreen)).toHaveLength(1);
+    expect(renderer!.root.findAllByType(AuthFormScreen)).toHaveLength(0);
+
+    mockHasCompletedOnboarding = true;
+    await renderNavigation(authScreen);
+    expect(renderer!.root.findAllByType(OnboardingScreen)).toHaveLength(0);
     expect(renderer!.root.findAllByType(AuthFormScreen)).toHaveLength(1);
+    expect(renderer!.root.findByType(AuthFormScreen).props.mode).toBe(authScreen);
 
     Object.assign(mockAuth, { isLoading: true, session: { user: { id: 'first-login' } } });
     await renderNavigation(authScreen);
@@ -320,12 +365,8 @@ describe('root startup route guards', () => {
 
     mockAuth.isLoading = false;
     const routes = await renderNavigation(authScreen);
-    expect(routes).toContain('onboarding');
-    expect(routes).not.toContain('(tabs)');
-    expect(renderer!.root.findByProps({ testID: 'redirect' }).props.accessibilityLabel).toBe(JSON.stringify('/onboarding'));
-
-    mockHasCompletedOnboarding = true;
-    expect(await renderNavigation(authScreen)).toContain('(tabs)');
+    expect(routes).not.toContain('onboarding');
+    expect(routes).toContain('(tabs)');
     expect(renderer!.root.findByProps({ testID: 'redirect' }).props.accessibilityLabel).toBe(JSON.stringify('/'));
   });
 
@@ -446,6 +487,8 @@ describe('root startup route guards', () => {
     await renderNavigation();
     expect(renderer?.root.findAllByType(Modal)).toHaveLength(1);
 
+    mockReaderCatalog.contents = [];
+    mockReaderCatalog.errorKind = null;
     mockHomeLocked = false;
     await renderNavigation();
     expect(renderer?.root.findAllByType(Modal)).toHaveLength(0);
@@ -467,6 +510,8 @@ describe('root startup route guards', () => {
     mockHomeLocked = true;
     await renderNavigation();
     expect(available()).toBe(false);
+    mockReaderCatalog.contents = [];
+    mockReaderCatalog.errorKind = null;
     mockHomeLocked = false;
     mockHasCompletedOnboarding = false;
     await renderNavigation();

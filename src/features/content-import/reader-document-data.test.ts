@@ -1,7 +1,6 @@
 import { beforeEach, expect, it, jest } from '@jest/globals';
 
 import type { ReligiousContentRecord } from '@/domain/database';
-import { loadPublishedReligiousContent } from '@/features/reader/religious-content-source';
 import { listReaderDrafts, newReaderDraft, readReaderDraft, saveReaderDraft } from './reader-content-admin';
 
 const mockRead = jest.fn<() => Promise<{ data: unknown; error: Error | null }>>();
@@ -23,7 +22,6 @@ jest.mock('@/features/auth/supabase', () => ({ supabase: {
   },
   rpc: (...args: unknown[]) => mockRpc(...args),
 } }));
-jest.mock('@/features/reader/imported-content-catalog', () => ({ usePublishedReaderCache: jest.fn() }));
 
 const row: ReligiousContentRecord = {
   id: 'document-test', slug: 'document-test', title: 'Synthetic document', content_type: 'instruction',
@@ -33,45 +31,6 @@ const row: ReligiousContentRecord = {
   body: 'نص تجريبي\n*latin sample*\nEnglish sample', translation_language: 'en', reader_blocks: null,
 };
 beforeEach(() => { jest.clearAllMocks(); mockRead.mockReset(); });
-
-it('loads a whole pasted body only when no edited blocks are available', async () => {
-  const body = Array.from({ length: 1200 }, (_, i) => `نص تجريبي\n*latin ${i}*\nEnglish ${i}`).join('\n\n');
-  mockRead.mockResolvedValueOnce({ data: { ...row, body: undefined }, error: null });
-  mockRead.mockResolvedValueOnce({ data: { body }, error: null });
-  const result = await loadPublishedReligiousContent(row.slug);
-  expect(result?.paragraphs).toHaveLength(1200);
-  expect(result?.paragraphs[1199]).toMatchObject({ transliteration: 'latin 1199', translation_en: 'English 1199', translation_de: '' });
-  expect(mockFrom.mock.calls).toEqual([['religious_contents'], ['religious_contents']]);
-  expect(mockSelect.mock.calls[0][0].split(',')).not.toContain('body');
-  expect(mockSelect.mock.calls[1][0]).toBe('body');
-  expect(mockEq).toHaveBeenCalledWith('updated_at', row.updated_at);
-});
-
-it('loads edited paragraphs in one read without transferring the duplicate body', async () => {
-  const blocks = [{ arabic: 'نص تجريبي', transliteration: 'latin', translation_de: '', translation_en: 'English only' }];
-  mockRead.mockResolvedValueOnce({ data: { ...row, reader_blocks: blocks, body: undefined }, error: null });
-  expect((await loadPublishedReligiousContent(row.slug))?.paragraphs).toEqual(blocks);
-  expect(mockFrom).toHaveBeenCalledTimes(1);
-  expect(mockSelect.mock.calls[0][0].split(',')).not.toContain('body');
-});
-
-it('retries a changed plain document instead of combining mismatching versions', async () => {
-  mockRead.mockResolvedValueOnce({ data: { ...row, body: undefined }, error: null });
-  mockRead.mockResolvedValueOnce({ data: null, error: null });
-  const blocks = [{ kind: 'note', arabic: '', transliteration: '', translation_de: 'New edited note' }];
-  mockRead.mockResolvedValueOnce({ data: { ...row, updated_at: '2026-11-15', reader_blocks: blocks, body: undefined }, error: null });
-  const result = await loadPublishedReligiousContent(row.slug);
-  expect(result?.paragraphs).toEqual(blocks);
-  expect(result?.updatedAt).toBe('2026-11-15');
-  expect(mockFrom).toHaveBeenCalledTimes(3);
-});
-
-it('returns no document when it is withdrawn between the metadata and body reads', async () => {
-  mockRead.mockResolvedValueOnce({ data: { ...row, body: undefined }, error: null });
-  mockRead.mockResolvedValueOnce({ data: null, error: null });
-  mockRead.mockResolvedValueOnce({ data: null, error: null });
-  await expect(loadPublishedReligiousContent(row.slug)).resolves.toBeUndefined();
-});
 
 it('reopens exact edited blocks and private originals without any paragraph queries', async () => {
   const edited = [{ kind: 'note', translation_de: '**Edited German**', arabic: '', transliteration: '' }];

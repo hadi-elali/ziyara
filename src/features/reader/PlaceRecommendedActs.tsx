@@ -9,10 +9,10 @@ import { Section } from '@/components/ui/section';
 import { useI18n } from '@/features/i18n/i18n';
 import { readerRoute } from '@/features/navigation/routes';
 import { useTheme } from '@/hooks/use-theme';
-import { useImportedContentCatalog } from './imported-content-catalog';
+import { useReaderCatalog } from './reader-catalog';
 
 export function PlaceRecommendedActs({ placeId, children }: { placeId: string; children?: ReactNode }) {
-  const { contents, isLoading, error, refresh } = useImportedContentCatalog();
+  const { contents, isLoading, error, refresh } = useReaderCatalog();
   const { t } = useI18n();
   const theme = useTheme();
   const visible = contents.filter((item) => item.placeIds?.includes(placeId));

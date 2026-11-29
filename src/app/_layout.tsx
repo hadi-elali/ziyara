@@ -23,12 +23,14 @@ import { GeneralAlarmNotificationsProvider } from '@/features/general-alarm/gene
 import { HomeLockScreen } from '@/features/home-lock/HomeLockScreen';
 import { useHomeLock } from '@/features/home-lock/use-home-lock';
 import { AppI18nProvider, useI18n } from '@/features/i18n/i18n';
-import { isStartupNavigationPending, isStartupRouteReady } from '@/features/navigation/startup-state';
+import { canShowIntroBeforeLogin, isStartupNavigationPending, isStartupRouteReady } from '@/features/navigation/startup-state';
 import { useEmergencyBackNavigation } from '@/features/navigation/use-emergency-back-navigation';
 import { OnboardingProvider, useOnboarding } from '@/features/onboarding/onboarding-state';
 import { HomeFeatureTour } from '@/features/onboarding/HomeFeatureTour';
 import { useScreenCaptureProtection } from '@/features/privacy/use-screen-capture-protection';
 import { QuestionRoundProvider } from '@/features/question-round/question-round-context';
+import { ReaderCatalogProvider } from '@/features/reader/reader-catalog';
+import { useOfflineReaderAccess } from '@/features/reader/use-offline-reader-access';
 import { AppThemeProvider, useThemeMode } from '@/features/theme/theme-mode';
 import { TripGuidanceProvider } from '@/features/trip-guidance/trip-guidance-context';
 import { WakeUpCallProvider } from '@/features/wake-up-call/wake-up-call-context';
@@ -53,7 +55,9 @@ export default function RootLayout() {
                         <GroupCheckProvider>
                           <QuestionRoundProvider>
                             <OnboardingProvider>
-                              <RootNavigation />
+                              <ReaderCatalogProvider>
+                                <RootNavigation />
+                              </ReaderCatalogProvider>
                             </OnboardingProvider>
                           </QuestionRoundProvider>
                         </GroupCheckProvider>
@@ -72,6 +76,7 @@ export default function RootLayout() {
 
 function RootNavigation() {
   const pathname = usePathname();
+  const offlineReaderAccess = useOfflineReaderAccess();
   const isHomeLocked = useHomeLock();
   const { loaded: isThemeLoaded, resolvedTheme: scheme } = useThemeMode();
   const colors = Colors[scheme];
@@ -90,7 +95,9 @@ function RootNavigation() {
   const hasHiddenSplash = useRef(false);
   const isLocalStateLoaded = isLanguageLoaded && isThemeLoaded;
   const hasVerifiedSession = Boolean(session) && !isAuthLoading && !hasProfileError;
-  const isStartupReady = isStartupRouteReady({
+  const canAccessIntro = !isAuthLoading && !hasProfileError && !hasCompletedOnboarding && (Boolean(session) || canShowIntroBeforeLogin());
+  const isOfflineReader = offlineReaderAccess && pathname.startsWith('/reader/');
+  const isStartupReady = isOfflineReader || isStartupRouteReady({
     hasActiveCheck: Boolean(activeCheck),
     hasCompletedOnboarding,
     hasGroupCheckError: hasSyncError,
@@ -155,7 +162,7 @@ function RootNavigation() {
             headerShadowVisible: false,
             contentStyle: { backgroundColor: colors.background },
           }}>
-          <Stack.Protected guard={hasVerifiedSession && !hasCompletedOnboarding}>
+          <Stack.Protected guard={canAccessIntro}>
             <Stack.Screen
               name="onboarding"
               options={{ animation: 'none', headerShown: false, title: t('onboarding.title') }}
@@ -173,7 +180,6 @@ function RootNavigation() {
             />
             <Stack.Screen name="city/[city]" options={{ title: t('nav.city') }} />
             <Stack.Screen name="place/[slug]" options={{ title: t('nav.placeDetails') }} />
-            <Stack.Screen name="reader/[slug]" options={{ title: t('nav.reader') }} />
             <Stack.Screen name="about" options={{ title: t('nav.about') }} />
             <Stack.Screen name="account" options={{ title: t('nav.account') }} />
             <Stack.Screen name="alarm" options={{ title: t('wakeUp.title') }} />
@@ -215,6 +221,9 @@ function RootNavigation() {
             name="reset-password"
             options={{ title: t('nav.resetPassword') }}
           />
+          <Stack.Protected guard={canAccessAppRoutes || offlineReaderAccess}>
+            <Stack.Screen name="reader/[slug]" options={{ title: t('nav.reader') }} />
+          </Stack.Protected>
           <Stack.Protected guard={hasVerifiedSession}>
             <Stack.Screen
               name="emergency"
@@ -232,7 +241,7 @@ function RootNavigation() {
         </Stack>
       </NavigationThemeProvider>
 
-      {hasCompletedOnboarding && profileRefreshError && !isBlocking ? (
+      {hasCompletedOnboarding && profileRefreshError && !isBlocking && !isOfflineReader ? (
         <View
           accessibilityLiveRegion="polite"
           accessibilityRole="alert"

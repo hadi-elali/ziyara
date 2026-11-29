@@ -60,7 +60,7 @@ export function searchCatalog(
   query: string,
   filter: SearchFilter,
   language: Language = 'de',
-  importedContents: ReligiousContent[] = [],
+  publishedContents: ReligiousContent[] = [],
   places: Place[] = allPlaces,
 ): SearchResult[] {
   const placeResults =
@@ -92,7 +92,8 @@ export function searchCatalog(
 
   const contentResults =
     filter === 'all' || filter === 'content'
-      ? [...religiousContent, ...importedContents.filter((item) => !religiousContent.some((local) => local.id === item.id))]
+      ? [...religiousContent.filter((local) => !publishedContents.some((item) => item.slug === local.slug || item.id === local.id)),
+          ...publishedContents]
           .map((content) => localizeReligiousContent(content, language))
           .filter((content) =>
             matches(query, [

@@ -16,7 +16,7 @@ import { localizePlace } from '@/features/i18n/localizedData';
 import { placeRoute, readerRoute, singleRouteParam } from '@/features/navigation/routes';
 import { PlaceImageCard } from '@/features/places/PlaceImageCard';
 import { useTheme } from '@/hooks/use-theme';
-import { useImportedContentCatalog } from '@/features/reader/imported-content-catalog';
+import { useReaderCatalog } from '@/features/reader/reader-catalog';
 import { Button } from '@/components/ui/button';
 
 const filters: SearchFilter[] = ['all', 'places', 'content', 'acts'];
@@ -28,7 +28,7 @@ export default function SearchScreen() {
   const theme = useTheme();
   const { isRTL, language, t } = useI18n();
   const { places } = usePlaceCatalog();
-  const { contents, error, refresh } = useImportedContentCatalog();
+  const { contents, error, refresh } = useReaderCatalog();
 
   const results = useMemo(() => searchCatalog(query, filter, language, contents, places), [filter, language, query, contents, places]);
 

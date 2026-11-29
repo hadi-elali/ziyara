@@ -177,6 +177,44 @@ it('restores the saved scroll offset and continues saving reading progress', asy
   expect(mockSavePosition).toHaveBeenCalledWith('reader-test', 2700);
 });
 
+it('opens a dua at the beginning even after scrolling away and reopening it', async () => {
+  mockContent = { ...mockContent, type: 'dua' };
+  mockPositions = { 'reader-test': 2400 };
+
+  for (let visit = 0; visit < 2; visit += 1) {
+    await act(async () => { renderer = create(<ReaderScreen />); });
+    const list = renderer.root.findByType(FlatList);
+    await act(async () => list.props.onContentSizeChange(400, 50000));
+    await act(async () => jest.advanceTimersByTime(500));
+    expect(texts()).toContain('English 0');
+    expect(FlatList.prototype.scrollToOffset).not.toHaveBeenCalled();
+
+    await act(async () => list.props.onMomentumScrollEnd({ nativeEvent: { contentOffset: { y: 1500 } } }));
+    await act(async () => renderer.unmount());
+  }
+  expect(mockSavePosition).not.toHaveBeenCalled();
+});
+
+it('resumes another text again after opening a dua in the same reader', async () => {
+  const instruction = mockContent;
+  mockPositions = { 'reader-test': 600, 'reader-dua': 2400 };
+  await act(async () => { renderer = create(<ReaderScreen />); });
+  const layoutList = () => renderer.root.findByType(FlatList).props.onContentSizeChange(400, 50000);
+  await act(async () => layoutList());
+
+  mockContent = { ...instruction, slug: 'reader-dua', type: 'dua' };
+  await act(async () => renderer.update(<ReaderScreen />));
+  await act(async () => layoutList());
+
+  mockContent = instruction;
+  await act(async () => renderer.update(<ReaderScreen />));
+  await act(async () => layoutList());
+  expect(jest.mocked(FlatList.prototype.scrollToOffset).mock.calls).toEqual([
+    [{ animated: false, offset: 600 }],
+    [{ animated: false, offset: 600 }],
+  ]);
+});
+
 it('buffers continuous scrolling and saves only the latest position after a pause', async () => {
   await act(async () => { renderer = create(<ReaderScreen />); });
   await act(async () => renderer.root.findByType(FlatList).props.onContentSizeChange(400, 50000));

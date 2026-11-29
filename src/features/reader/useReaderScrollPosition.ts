@@ -65,7 +65,12 @@ export function useReaderScrollPosition(slug: string | undefined) {
     flushReadingPosition();
   }, [flushReadingPosition, onScroll]);
 
-  useEffect(() => () => flushReadingPosition(), [flushReadingPosition, slug]);
+  useEffect(() => () => {
+    if (restoredSlugRef.current === slug) {
+      restoredSlugRef.current = null;
+    }
+    flushReadingPosition();
+  }, [flushReadingPosition, slug]);
 
   useEffect(() => {
     const subscription = AppState.addEventListener('change', (state) => {

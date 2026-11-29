@@ -4,7 +4,7 @@ import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 
 import { PlaceRecommendedActs } from './PlaceRecommendedActs';
 
-jest.mock('./imported-content-catalog', () => ({ useImportedContentCatalog: () => ({
+jest.mock('./reader-catalog', () => ({ useReaderCatalog: () => ({
   contents: [], isLoading: true, error: null, refresh: jest.fn(),
 }) }));
 jest.mock('expo-router', () => ({ router: { push: jest.fn() } }));

@@ -17,7 +17,7 @@ Die gesamte App setzt eine gültige Anmeldung voraus. Ohne Anmeldung sind aussch
 
 ### Lokal gebündelter Guide mit Anmeldung
 
-- Start/Guide, native Karte beziehungsweise Web-Fallback, Suche, Lesezeichen, Einstellungen, Städte, Orte, Reader, About, Disclaimer und Quellen sind ausschließlich mit Session erreichbar. Das Intro erscheint erst nach erfolgreicher Kontoprüfung.
+- Auf Android und iOS erscheint das Intro vor Anmeldung und Registrierung. Beim ersten Start legt die Sprachauswahl auch die Sprache der Anmeldeformulare fest. Start/Guide, native Karte beziehungsweise Web-Fallback, Suche, Lesezeichen, Einstellungen, Städte, Orte, Reader, About, Disclaimer und Quellen erfordern eine geprüfte Session.
 - Orts-, Quellen- und Readerdaten sowie Bilder sind im App-Bundle enthalten. Bookmarks, Sprache, Theme, Reader-Einstellungen und Lesepositionen werden über einen race-sicheren AsyncStorage-Store lokal gespeichert.
 - Supabase-Lesezugriffe besitzen einen 10-Sekunden-Timeout mit `AbortController`/`abortSignal`. Lade-, Offline-, Timeout- und Serverzustände werden getrennt behandelt.
 - Geschützte Screens verwenden gezielte Route Guards und leiten ohne Session zum Login mit geprüftem internem Rücksprungziel weiter.

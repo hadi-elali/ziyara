@@ -39,7 +39,8 @@ export default function ReaderScreen() {
   const visibleParagraphs = useMemo(() => visibleReaderParagraphs(content?.paragraphs ?? [], preferences), [content, preferences]);
   const renderParagraph = useCallback(({ item }: ListRenderItemInfo<TextParagraph>) =>
     <ReligiousParagraph paragraph={item} preferences={preferences} />, [preferences]);
-  const { listRef, onScroll, onScrollEnd, restoreReadingPosition } = useReaderScrollPosition(content?.slug);
+  const resumableSlug = content?.type === 'dua' ? undefined : content?.slug;
+  const { listRef, onScroll, onScrollEnd, restoreReadingPosition } = useReaderScrollPosition(resumableSlug);
 
   if (!content && isLoading) {
     return (

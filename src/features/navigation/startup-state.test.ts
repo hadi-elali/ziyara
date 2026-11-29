@@ -71,13 +71,14 @@ describe('startup navigation', () => {
     }
   });
 
-  it('zeigt nur Passwortlinks unabhängig von privaten Serverabfragen', () => {
+  it('zeigt das Intro vor der Anmeldung und öffnet Passwortlinks auch während der Kontoprüfung', () => {
     for (const pathname of ['/forgot-password', '/reset-password']) {
       expect(isStartupRouteReady({ ...restoredAccount, pathname, isAuthLoading: true })).toBe(true);
     }
-    expect(isStartupRouteReady({
-      ...restoredAccount, hasSession: false, hasCompletedOnboarding: false,
-    })).toBe(false);
+    const signedOut = { ...restoredAccount, hasSession: false, hasCompletedOnboarding: false };
+    expect(isStartupRouteReady(signedOut)).toBe(false);
+    expect(isStartupRouteReady({ ...signedOut, pathname: '/onboarding' })).toBe(true);
+    expect(isStartupRouteReady({ ...signedOut, pathname: '/onboarding', hasCompletedOnboarding: true })).toBe(false);
   });
 
   it('verbirgt den Guide für Gäste und wartet auch für Admins auf die Gruppencheck-Abfrage', () => {

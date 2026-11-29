@@ -7,6 +7,8 @@ import { useAuth } from '@/features/auth/auth-context';
 import { getLoginScreenDecision } from '@/features/auth/protected-route-policy';
 import { useGroupCheck } from '@/features/group-check/group-check-context';
 import { bypassesGroupCheck, checkInRoute, getProtectedReturnRoute } from '@/features/navigation/routes';
+import { canShowIntroBeforeLogin } from '@/features/navigation/startup-state';
+import OnboardingScreen from '@/features/onboarding/OnboardingScreen';
 import { useOnboarding } from '@/features/onboarding/onboarding-state';
 import { useTheme } from '@/hooks/use-theme';
 
@@ -57,6 +59,10 @@ export default function RegisterScreen() {
 
   if (decision === 'return') {
     return <Redirect href={safeReturnTo as Href} />;
+  }
+
+  if (!hasCompletedOnboarding && canShowIntroBeforeLogin()) {
+    return <OnboardingScreen />;
   }
 
   return (

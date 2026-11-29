@@ -1,3 +1,5 @@
+import { Platform } from 'react-native';
+
 type StartupState = {
   hasActiveCheck: boolean;
   hasCompletedOnboarding: boolean;
@@ -10,6 +12,10 @@ type StartupState = {
   isGroupCheckLoading: boolean;
   pathname: string;
 };
+
+export function canShowIntroBeforeLogin(): boolean {
+  return Platform.OS === 'android' || Platform.OS === 'ios';
+}
 
 export function isStartupNavigationPending(state: Pick<StartupState,
   'hasProfileError' | 'hasSession' | 'isAdmin' | 'isAuthLoading' | 'isGroupCheckLoading'
@@ -32,12 +38,14 @@ export function isStartupRouteReady(state: StartupState): boolean {
 
   if (state.isAuthLoading) return false;
 
+  if (pathname === '/onboarding') {
+    return !state.hasCompletedOnboarding && !state.hasProfileError && (state.hasSession || canShowIntroBeforeLogin());
+  }
+
   if (['/login', '/register'].includes(pathname)) return !state.hasSession;
 
-  // Stored credentials alone must never open the guide or an intro/deep link.
+  // App content still requires a checked account.
   if (!state.hasSession) return false;
-
-  if (pathname === '/onboarding') return !state.hasProfileError;
 
   if (pathname === '/check-in' && state.hasProfileError) return true;
 

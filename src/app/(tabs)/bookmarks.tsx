@@ -21,7 +21,7 @@ import { readerRoute } from "@/features/navigation/routes";
 import { PlaceImageCard } from "@/features/places/PlaceImageCard";
 import { useBookmarks } from "@/features/storage/useBookmarks";
 import { Spacing } from "@/constants/theme";
-import { useImportedContentCatalog } from '@/features/reader/imported-content-catalog';
+import { useReaderCatalog } from '@/features/reader/reader-catalog';
 
 type PlaceBookmarkItem = {
   key: string;
@@ -48,7 +48,7 @@ export default function BookmarksScreen() {
   const { places } = usePlaceCatalog();
   const { bookmarks, clearBookmarks } = useBookmarks();
   const { language, t } = useI18n();
-  const { contents, error, refresh } = useImportedContentCatalog();
+  const { contents, error, refresh } = useReaderCatalog();
   const confirmClearBookmarks = () => {
     Alert.alert(
       t("bookmarks.clearConfirmTitle"),

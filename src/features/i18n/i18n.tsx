@@ -6,6 +6,7 @@ import {
 } from "react";
 
 import { contentImportMessages } from "@/features/content-import/messages";
+import { shrineMessages } from "@/features/places/shrine-messages";
 import { createPersistentState } from "@/features/storage/persistentState";
 
 export type Language = "de" | "en" | "ar";
@@ -41,6 +42,7 @@ const useLanguageState = createPersistentState<Language | null>(
 const dictionaries: Record<Language, Record<string, string>> = {
   de: {
     ...contentImportMessages.de,
+    ...shrineMessages.de,
     "homeTour.program.title": "Dein Tagesprogramm",
     "homeTour.program.body": "Öffne auf Home „Gesamtes Programm ansehen“, um heute und alle veröffentlichten kommenden Tage zu sehen.",
     "homeTour.program.feature1": "Tagesübersicht: Die Programme sind nach Datum gegliedert. Der heutige Tag ist markiert.",
@@ -1515,6 +1517,7 @@ const dictionaries: Record<Language, Record<string, string>> = {
     "nav.settings": "Einstellungen",
     "nav.placeDetails": "Ortsdetails",
     "nav.reader": "Lesemodus",
+    "reader.savedTexts": "Gespeicherte Lesetexte",
     "nav.resetPassword": "Neues Passwort",
     "nav.sources": "Quellen",
     "place.about": "Über diesen Ort",
@@ -1611,6 +1614,7 @@ const dictionaries: Record<Language, Record<string, string>> = {
   },
   en: {
     ...contentImportMessages.en,
+    ...shrineMessages.en,
     "homeTour.program.title": "Your daily program",
     "homeTour.program.body": "Tap “View full program” on Home to see today and all published upcoming days.",
     "homeTour.program.feature1": "Daily overview: Programs are organized by date. Today is highlighted.",
@@ -3049,6 +3053,7 @@ const dictionaries: Record<Language, Record<string, string>> = {
     "nav.settings": "Settings",
     "nav.placeDetails": "Place Details",
     "nav.reader": "Reader",
+    "reader.savedTexts": "Saved reading texts",
     "nav.resetPassword": "New password",
     "nav.sources": "Sources",
     "place.about": "About This Place",
@@ -3146,6 +3151,7 @@ const dictionaries: Record<Language, Record<string, string>> = {
   },
   ar: {
     ...contentImportMessages.ar,
+    ...shrineMessages.ar,
     "homeTour.program.title": "برنامجك اليومي",
     "homeTour.program.body": "اضغط على عرض البرنامج الكامل في الرئيسية لرؤية اليوم وجميع الأيام القادمة المنشورة.",
     "homeTour.program.feature1": "نظرة يومية: البرامج مرتبة حسب التاريخ، واليوم الحالي مميز.",
@@ -4536,6 +4542,7 @@ const dictionaries: Record<Language, Record<string, string>> = {
     "nav.settings": "الإعدادات",
     "nav.placeDetails": "تفاصيل المكان",
     "nav.reader": "وضع القراءة",
+    "reader.savedTexts": "النصوص المحفوظة",
     "nav.resetPassword": "كلمة مرور جديدة",
     "nav.sources": "المصادر",
     "place.about": "عن هذا المكان",

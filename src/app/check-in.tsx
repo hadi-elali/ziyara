@@ -6,14 +6,17 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { ThemedText } from '@/components/themed-text';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import { Screen } from '@/components/ui/screen';
 import { SymbolIcon } from '@/components/ui/symbol-icon';
 import { MaxContentWidth, Spacing } from '@/constants/theme';
 import { useAuth } from '@/features/auth/auth-context';
 import { RequireAuth } from '@/features/auth/RequireAuth';
 import { useGroupCheck } from '@/features/group-check/group-check-context';
 import { useI18n } from '@/features/i18n/i18n';
-import { getProtectedReturnRoute } from '@/features/navigation/routes';
+import { getProtectedReturnRoute, readerRoute } from '@/features/navigation/routes';
 import { getOriginalErrorMessage } from '@/features/network/supabase-read';
+import { useReaderCatalog } from '@/features/reader/reader-catalog';
+import { useOfflineReaderAccess } from '@/features/reader/use-offline-reader-access';
 import { useTheme } from '@/hooks/use-theme';
 
 export default function CheckInScreen() {
@@ -29,6 +32,9 @@ export default function CheckInScreen() {
 
 function CheckInContent({ returnTo }: { returnTo: ReturnType<typeof getProtectedReturnRoute> }) {
   const router = useRouter();
+  const offlineReaderAccess = useOfflineReaderAccess();
+  const { contents } = useReaderCatalog();
+  const [showOfflineTexts, setShowOfflineTexts] = useState(false);
   const theme = useTheme();
   const { t } = useI18n();
   const {
@@ -114,6 +120,20 @@ function CheckInContent({ returnTo }: { returnTo: ReturnType<typeof getProtected
     }
   };
 
+  if (offlineReaderAccess && showOfflineTexts) {
+    return (
+      <Screen>
+        <Button icon="back" label={t('common.back')} variant="ghost" onPress={() => setShowOfflineTexts(false)} />
+        <ThemedText type="heading">{t('reader.savedTexts')}</ThemedText>
+        {contents.filter((text) => text.paragraphs.length > 0).map((text) => (
+          <Card key={text.id} onPress={() => router.push(readerRoute(text.slug))}>
+            <ThemedText>{text.title}</ThemedText>
+          </Card>
+        ))}
+      </Screen>
+    );
+  }
+
   if (hasProfileError || !activeCheck || isRefreshing) {
     if (!hasProfileError && !activeCheck && !isLoading && !isRefreshing && !hasSyncError) {
       return <Redirect href={returnTo as Href} />;
@@ -138,6 +158,9 @@ function CheckInContent({ returnTo }: { returnTo: ReturnType<typeof getProtected
                 label={t(hasProfileError ? 'auth.profileRetry' : 'groupCheck.retry')}
                 onPress={() => void (hasProfileError ? refreshProfile() : refresh())}
               />
+              {offlineReaderAccess ? (
+                <Button label={t('reader.savedTexts')} onPress={() => setShowOfflineTexts(true)} />
+              ) : null}
               {hasProfileError ? (
                 <Button
                   disabled={isSigningOut}

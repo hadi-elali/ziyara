@@ -923,7 +923,7 @@ Tests/checks:
 - TypeScript, lint, coverage validation, Expo Doctor and web export.
 - Manual iOS/Android/Web checks for registration, account updates, family moves, small widths, themes, languages and dynamic text.
 
-## Phase 17: Video intro and language selection (updated 31 October 2026)
+## Phase 17: Video intro and language selection (updated 29 November 2026)
 
 Files to create or modify:
 
@@ -938,19 +938,19 @@ Files to create or modify:
 
 Acceptance criteria:
 
-- Every normal app launch opens the locally bundled introduction video after the native splash, including restored accounts and admins.
+- On Android and iOS, normal launches open the bundled introduction video after the native splash and the session check. Signed-out users complete the intro before the login or registration form. A direct registration link opens the registration form after the intro. Signed-in users continue to their authorized app screen. The web intro follows sign-in.
 - Ask for a language only while no valid saved language exists. Show no Continue button on this first-run screen: tapping a language persists it and directly requests the transition. Disable language buttons and show the chosen language as busy while startup checks settle. Video end alone must not accept the default language. Existing saved languages count as completed selection.
 - Later launches show only the video playing once and an immediately visible Continue button at the bottom. Automatically continue on `playToEnd`. Keep Continue outside all entrance animations and hide it during first-run language selection.
 - Keep the video mounted while an end/skip request waits for initial authentication and mandatory-check loading. Then release the intro guard once, letting the navigator choose Home or a real check-in/profile-error screen directly. Avoid a redundant router replacement and the green startup fallback. Use the Home theme background beneath the normal video surface; retain the readable brand fallback on playback errors.
 - A root-scoped provider remembers intro completion only for this launch. Do not read or write the old persisted completion flag; do not replay the intro on ordinary navigation or background resume in the same process.
 - Registration offers account creation and sign-in for existing accounts. Since 2 November 2026, all guide content requires a verified account; no guest path is available.
 - A video playback failure never blocks language selection or Continue.
-- Login and password-recovery remain public. Emergency deep links require a verified account and remain usable independently of the root intro gate.
+- Login, registration, and password recovery are public. Direct password-recovery links and verified emergency deep links can open independently of the intro.
 
 Tests/checks:
 
 - Jest tests for per-launch intro state, restored-account startup and mandatory-check guards.
-- Playwright smoke through first-run language selection without Continue and directly into Home; reload shows the video and immediate Continue without asking for language again, and the video-ended event opens Home automatically.
+- Playwright smoke through first-run web language selection after sign-in. Reload shows the video with an immediate Continue button, and the video-ended event opens Home automatically.
 - TypeScript, lint, Expo dependency alignment, Expo Doctor and web export.
 - Manual iOS/Android/Web checks for fullscreen cropping, muted autoplay, small widths, themes, languages and Arabic text direction.
 
