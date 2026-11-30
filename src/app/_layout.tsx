@@ -27,7 +27,7 @@ import { canShowIntroBeforeLogin, isStartupNavigationPending, isStartupRouteRead
 import { useEmergencyBackNavigation } from '@/features/navigation/use-emergency-back-navigation';
 import { OnboardingProvider, useOnboarding } from '@/features/onboarding/onboarding-state';
 import { HomeFeatureTour } from '@/features/onboarding/HomeFeatureTour';
-import { useScreenCaptureProtection } from '@/features/privacy/use-screen-capture-protection';
+import { ScreenCaptureProvider, useScreenCaptureSettings } from '@/features/privacy/screen-capture-context';
 import { QuestionRoundProvider } from '@/features/question-round/question-round-context';
 import { ReaderCatalogProvider } from '@/features/reader/reader-catalog';
 import { useOfflineReaderAccess } from '@/features/reader/use-offline-reader-access';
@@ -39,8 +39,14 @@ import { TripGroupProvider } from '@/features/trip-groups/trip-group-context';
 SplashScreen.preventAutoHideAsync().catch(() => undefined);
 
 export default function RootLayout() {
-  useScreenCaptureProtection();
+  return (
+    <ScreenCaptureProvider>
+      <AppProviders />
+    </ScreenCaptureProvider>
+  );
+}
 
+function AppProviders() {
   return (
     <AppErrorBoundary>
       <AppI18nProvider>
@@ -81,6 +87,7 @@ function RootNavigation() {
   const { loaded: isThemeLoaded, resolvedTheme: scheme } = useThemeMode();
   const colors = Colors[scheme];
   const { loaded: isLanguageLoaded, t } = useI18n();
+  const screenCapture = useScreenCaptureSettings();
   const { hasCompletedOnboarding } = useOnboarding();
   const {
     hasProfileError,
@@ -93,7 +100,7 @@ function RootNavigation() {
   const { activeCheck, hasSyncError, isBlocking, isLoading: isGroupCheckLoading } = useGroupCheck();
   const [hasNavigationLayout, setHasNavigationLayout] = useState(false);
   const hasHiddenSplash = useRef(false);
-  const isLocalStateLoaded = isLanguageLoaded && isThemeLoaded;
+  const isLocalStateLoaded = isLanguageLoaded && isThemeLoaded && (screenCapture?.ready ?? true);
   const hasVerifiedSession = Boolean(session) && !isAuthLoading && !hasProfileError;
   const canAccessIntro = !isAuthLoading && !hasProfileError && !hasCompletedOnboarding && (Boolean(session) || canShowIntroBeforeLogin());
   const isOfflineReader = offlineReaderAccess && pathname.startsWith('/reader/');

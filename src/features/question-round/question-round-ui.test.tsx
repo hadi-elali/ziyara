@@ -1,7 +1,7 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { router } from 'expo-router';
 import type { PropsWithChildren } from 'react';
-import { ActivityIndicator, TextInput } from 'react-native';
+import { ActivityIndicator, DeviceEventEmitter, KeyboardAvoidingView, Platform, ScrollView, TextInput } from 'react-native';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 
 import QuestionRoundScreen from '@/app/question-round';
@@ -20,6 +20,8 @@ const mockQuestionOrder = jest.fn();
 const mockRealtimeHandlers = new Map<string, () => void>();
 
 jest.mock('expo-router', () => ({ router: { replace: jest.fn() }, Redirect: () => null }));
+jest.mock('expo-router/react-navigation', () => ({ useHeaderHeight: () => 96 }));
+jest.mock('react-native-safe-area-context', () => ({ SafeAreaView: 'View' }));
 jest.mock('@/features/auth/RequireAuth', () => ({ RequireAuth: ({ children }: PropsWithChildren) => children }));
 jest.mock('@/features/auth/auth-context', () => ({ useAuth: () => ({ profile: { member_type: mockMemberType } }) }));
 jest.mock('@/features/auth/supabase', () => ({
@@ -67,7 +69,6 @@ jest.mock('@/hooks/use-theme', () => ({ useTheme: () => ({ accent: '#127456' }) 
 jest.mock('@/constants/theme', () => ({ Spacing: { one: 4, two: 8, three: 16, four: 24 } }));
 jest.mock('@/components/themed-text', () => ({ ThemedText: 'Text' }));
 jest.mock('@/components/ui/card', () => ({ Card: 'View' }));
-jest.mock('@/components/ui/screen', () => ({ Screen: 'View' }));
 jest.mock('@/components/ui/button', () => ({ Button: () => null }));
 jest.mock('@/components/ui/symbol-icon', () => ({ SymbolIcon: () => null }));
 
@@ -277,5 +278,37 @@ describe('Fragerundenoberfläche', () => {
     expect(mockSubmitQuestion).toHaveBeenCalledWith(round.id, 'Wann treffen wir uns?');
     expect(root.findByType(TextInput).props.value).toBe('');
     expect(JSON.stringify(renderer!.toJSON())).toContain('questionRound.submitSuccess');
+  });
+
+  it.each(['ios', 'android'] as const)('scrollt das fokussierte Formular bei geöffneter Tastatur auf %s', async (platform) => {
+    const platformMock = jest.replaceProperty(Platform, 'OS', platform);
+    mockLatestRound = round;
+
+    try {
+      await act(async () => { renderer = create(<QuestionRoundScreen />); });
+      const root = renderer!.root;
+      const scrollView = root.findByType(ScrollView);
+      const keyboardAvoidingView = root.findByType(KeyboardAvoidingView);
+      const scrollToEnd = jest.spyOn(scrollView.instance as ScrollView, 'scrollToEnd');
+      jest.spyOn(root.findByType(TextInput).instance as TextInput, 'isFocused').mockReturnValueOnce(true);
+
+      expect(keyboardAvoidingView.props.enabled).toBe(platform === 'android');
+      expect(keyboardAvoidingView.props.keyboardVerticalOffset).toBe(96);
+      expect(scrollView.props.automaticallyAdjustKeyboardInsets).toBe(true);
+
+      await act(async () => {
+        DeviceEventEmitter.emit('keyboardDidShow', { endCoordinates: { screenY: 400 } });
+      });
+      if (platform === 'android') {
+        expect(scrollToEnd).not.toHaveBeenCalled();
+        await act(async () => { scrollView.props.onLayout(); });
+      }
+
+      expect(scrollToEnd).toHaveBeenCalledTimes(1);
+      expect(scrollToEnd).toHaveBeenCalledWith({ animated: true });
+    } finally {
+      await act(async () => { DeviceEventEmitter.emit('keyboardDidHide', {}); });
+      platformMock.restore();
+    }
   });
 });

@@ -45,6 +45,10 @@ let mockHomeLocked = false;
 let mockHasCompletedOnboarding = true;
 
 jest.mock('@/features/home-lock/use-home-lock', () => ({ useHomeLock: () => mockHomeLocked }));
+jest.mock('@/features/auth/supabase', () => ({ supabase: {} }));
+jest.mock('@/features/network/use-realtime-boolean-setting', () => ({
+  useRealtimeBooleanSetting: () => ({ value: false, hasError: false, refresh: jest.fn() }),
+}));
 jest.mock('@/features/onboarding/HomeFeatureTour', () => {
   const { View: MockView } = jest.requireActual<typeof import('react-native')>('react-native');
   return {

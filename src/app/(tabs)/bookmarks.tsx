@@ -2,7 +2,6 @@ import { router, type Href } from "expo-router";
 import { Alert, StyleSheet, View } from "react-native";
 
 import { Button } from "@/components/ui/button";
-import { Badge } from '@/components/ui/badge';
 import { Card } from "@/components/ui/card";
 import { Screen } from "@/components/ui/screen";
 import { Section } from "@/components/ui/section";
@@ -11,7 +10,7 @@ import { usePlaceCatalog } from "@/features/places/place-catalog";
 import {
   getReligiousContentBySlug,
 } from "@/data/religiousContent";
-import type { Place, VerificationStatus } from "@/domain/types";
+import type { Place } from "@/domain/types";
 import { useI18n } from "@/features/i18n/i18n";
 import {
   localizePlace,
@@ -30,11 +29,9 @@ type PlaceBookmarkItem = {
 };
 
 type ContentBookmarkItem = {
-  verificationStatus: VerificationStatus;
   key: string;
   kind: "content";
   route: Href;
-  subtitle: string;
   title: string;
 };
 
@@ -85,9 +82,7 @@ export default function BookmarksScreen() {
         ? {
             key: bookmark,
             kind: "content",
-            verificationStatus: content.verificationStatus,
             title: content.title,
-            subtitle: t('labels.readerText'),
             route: readerRoute(content.slug),
           }
         : null;
@@ -110,10 +105,6 @@ export default function BookmarksScreen() {
             ) : (
               <Card key={item.key} onPress={() => router.push(item.route)}>
                 <ThemedText type="heading">{item.title}</ThemedText>
-                <Badge status={item.verificationStatus} />
-                <ThemedText type="small" themeColor="textSecondary">
-                  {item.subtitle}
-                </ThemedText>
               </Card>
             ),
           )}

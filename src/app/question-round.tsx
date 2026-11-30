@@ -1,6 +1,7 @@
 import { Redirect, router } from 'expo-router';
-import { useState } from 'react';
-import { ActivityIndicator, Keyboard, StyleSheet, TextInput, View } from 'react-native';
+import { useHeaderHeight } from 'expo-router/react-navigation';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, Keyboard, Platform, StyleSheet, TextInput, View, type ScrollView } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { Button } from '@/components/ui/button';
@@ -23,6 +24,7 @@ export default function QuestionRoundScreen() {
 }
 
 function QuestionRoundContent() {
+  const headerHeight = useHeaderHeight();
   const theme = useTheme();
   const { isRTL, t } = useI18n();
   const { profile } = useAuth();
@@ -39,7 +41,30 @@ function QuestionRoundContent() {
   const [feedback, setFeedback] = useState<'error' | 'limit' | 'success' | null>(null);
   const [submitErrorMessage, setSubmitErrorMessage] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const questionInput = useRef<TextInput>(null);
+  const scrollView = useRef<ScrollView>(null);
   const normalizedQuestion = question.trim();
+
+  const revealQuestionEditor = useCallback(() => {
+    if (questionInput.current?.isFocused()) {
+      scrollView.current?.scrollToEnd({ animated: true });
+    }
+  }, []);
+
+  useEffect(() => {
+    if (Platform.OS !== 'ios') {
+      return;
+    }
+
+    const subscription = Keyboard.addListener('keyboardDidShow', revealQuestionEditor);
+    return () => subscription.remove();
+  }, [revealQuestionEditor]);
+
+  const handleScrollViewLayout = () => {
+    if (Platform.OS === 'android' && Keyboard.isVisible()) {
+      revealQuestionEditor();
+    }
+  };
 
   if (!activeRound && !isLoading && !hasSyncError) {
     return <Redirect href="/" />;
@@ -134,7 +159,12 @@ function QuestionRoundContent() {
   };
 
   return (
-    <Screen safeAreaEdges={['right', 'bottom', 'left']}>
+    <Screen
+      automaticallyAdjustKeyboardInsets
+      keyboardVerticalOffset={headerHeight}
+      onScrollViewLayout={handleScrollViewLayout}
+      safeAreaEdges={['right', 'bottom', 'left']}
+      scrollViewRef={scrollView}>
       <View style={styles.intro}>
         <ThemedText type="title">{t('questionRound.userTitle')}</ThemedText>
         <ThemedText type="smallBold">
@@ -161,10 +191,10 @@ function QuestionRoundContent() {
           </ThemedText>
         </View>
 
-          
         <View style={styles.field}>
           <ThemedText type="smallBold">{t('questionRound.questionLabel')}</ThemedText>
           <TextInput
+            ref={questionInput}
             accessibilityLabel={t('questionRound.questionLabel')}
             editable={!isSubmitting}
             maxLength={500}
@@ -251,7 +281,7 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     borderWidth: StyleSheet.hairlineWidth,
     fontSize: 16,
-    minHeight: 180,
+    height: 144,
     padding: Spacing.three,
   },
   characterCount: {

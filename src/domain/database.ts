@@ -570,6 +570,7 @@ export type Database = {
     Tables: {
       shrine_places: { Row: ShrinePlaceRecord; Insert: never; Update: never; Relationships: [] };
       registration_settings: { Row: { id: number; enabled: boolean }; Insert: never; Update: never; Relationships: [] };
+      screen_capture_settings: { Row: { id: number; allowed: boolean }; Insert: never; Update: never; Relationships: [] };
       admin_push_messages: { Row: AdminPushMessage; Insert: never; Update: never; Relationships: [] };
       admin_push_notification_attempts: { Row: AdminPushNotificationAttempt; Insert: never; Update: never; Relationships: [] };
       question_round_push_attempts: { Row: QuestionRoundPushAttempt; Insert: never; Update: never; Relationships: [] };
@@ -1279,6 +1280,7 @@ export type Database = {
       };
       get_registration_enabled: { Args: Record<string, never>; Returns: boolean };
       admin_set_registration_enabled: { Args: { p_enabled: boolean }; Returns: boolean };
+      admin_set_screen_capture_allowed: { Args: { p_allowed: boolean }; Returns: boolean };
       admin_prepare_push_message: { Args: { p_title: string; p_body: string; p_audience?: AdminPushAudience }; Returns: number };
       admin_list_push_messages: { Args: Record<string, never>; Returns: AdminPushMessageSummary[] };
       claim_admin_push_notifications: {

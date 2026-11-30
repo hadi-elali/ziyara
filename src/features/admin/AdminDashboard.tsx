@@ -36,6 +36,7 @@ import { adminSectionRoute } from '@/features/navigation/routes';
 import { AdminDeleteUserDialog } from '@/features/admin/AdminDeleteUserDialog';
 import { AdminPushPanel } from '@/features/admin/AdminPushPanel';
 import { AdminRegistrationPanel } from '@/features/admin/AdminRegistrationPanel';
+import { AdminScreenCapturePanel } from '@/features/admin/AdminScreenCapturePanel';
 import { AdminTravelOrganizationPanel } from '@/features/admin/AdminTravelOrganizationPanel';
 import { useAuth } from '@/features/auth/auth-context';
 import { supabase } from '@/features/auth/supabase';
@@ -611,6 +612,15 @@ export function AdminDashboard({ section }: { section?: AdminSection }) {
                       title={t('admin.registration.title')}
                     />
                   </View>
+                  <View style={{ width: tileSize }}>
+                    <AdminSectionHeader
+                      description={t('admin.privacy.description')}
+                      icon="settings"
+                      onPress={() => router.push(adminSectionRoute('privacy'))}
+                      status={t('admin.manage')}
+                      title={t('admin.privacy.title')}
+                    />
+                  </View>
                 </View>
               </View>
             ) : null}
@@ -728,6 +738,12 @@ export function AdminDashboard({ section }: { section?: AdminSection }) {
               {section === 'registration' ? (
                 <View style={styles.section}>
                   <AdminRegistrationPanel />
+                </View>
+              ) : null}
+
+              {section === 'privacy' ? (
+                <View style={styles.section}>
+                  <AdminScreenCapturePanel />
                 </View>
               ) : null}
 

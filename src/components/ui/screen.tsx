@@ -7,6 +7,7 @@ import {
   TouchableWithoutFeedback,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
+  type ScrollViewProps,
   type StyleProp,
   type ViewStyle,
 } from "react-native";
@@ -19,8 +20,10 @@ type ScreenProps = {
   automaticallyAdjustKeyboardInsets?: boolean;
   children: React.ReactNode;
   contentStyle?: StyleProp<ViewStyle>;
+  keyboardVerticalOffset?: number;
   onContentSizeChange?: (contentWidth: number, contentHeight: number) => void;
   onScroll?: (event: NativeSyntheticEvent<NativeScrollEvent>) => void;
+  onScrollViewLayout?: ScrollViewProps["onLayout"];
   safeAreaEdges?: Edge[];
   scrollViewRef?: React.RefObject<ScrollView | null>;
 };
@@ -29,8 +32,10 @@ export function Screen({
   automaticallyAdjustKeyboardInsets = false,
   children,
   contentStyle,
+  keyboardVerticalOffset,
   onContentSizeChange,
   onScroll,
+  onScrollViewLayout,
   safeAreaEdges = ["top", "right", "bottom", "left"],
   scrollViewRef,
 }: ScreenProps) {
@@ -44,6 +49,7 @@ export function Screen({
       <KeyboardAvoidingView
         behavior={Platform.OS === "ios" ? "padding" : "height"}
         enabled={Platform.OS !== "ios" || !automaticallyAdjustKeyboardInsets}
+        keyboardVerticalOffset={keyboardVerticalOffset}
         style={styles.keyboardView}
       >
         <TouchableWithoutFeedback
@@ -54,6 +60,7 @@ export function Screen({
             ref={scrollViewRef}
             automaticallyAdjustKeyboardInsets={automaticallyAdjustKeyboardInsets}
             onContentSizeChange={onContentSizeChange}
+            onLayout={onScrollViewLayout}
             onScroll={onScroll}
             scrollEventThrottle={500}
             contentContainerStyle={[styles.content, contentStyle]}

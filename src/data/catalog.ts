@@ -15,17 +15,20 @@ import {
 export type SearchFilter = 'all' | 'places' | 'content' | 'acts';
 
 type SearchResultBase = {
-  description: string;
   id: string;
   subtitle: string;
   title: string;
+};
+
+type SearchResultWithDetails = SearchResultBase & {
+  description: string;
   verificationStatus: VerificationStatus;
 };
 
 export type SearchResult =
-  | (SearchResultBase & { kind: 'place'; slug: string })
+  | (SearchResultWithDetails & { kind: 'place'; slug: string })
   | (SearchResultBase & { kind: 'content'; slug: string })
-  | (SearchResultBase & { kind: 'act'; slug?: string });
+  | (SearchResultWithDetails & { kind: 'act'; slug?: string });
 
 function normalize(value: string) {
   return value
@@ -110,13 +113,11 @@ export function searchCatalog(
             ]),
           )
           .map((content) => ({
-            description: content.notes,
             id: content.id,
             kind: 'content' as const,
             slug: content.slug,
             subtitle: translate(language, 'labels.readerText'),
             title: content.title,
-            verificationStatus: content.verificationStatus,
           }))
       : [];
 

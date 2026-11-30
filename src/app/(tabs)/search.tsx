@@ -131,11 +131,15 @@ function SearchResultCard({ result, places }: { result: SearchResult; places: Pl
             {result.subtitle}
           </ThemedText>
         </View>
-        <Badge status={result.verificationStatus} />
+        {result.kind !== 'content' && result.verificationStatus !== 'needs_review' && (
+          <Badge status={result.verificationStatus} />
+        )}
       </View>
-      <ThemedText type="small" themeColor="textSecondary">
-        {result.description}
-      </ThemedText>
+      {result.kind !== 'content' && (
+        <ThemedText type="small" themeColor="textSecondary">
+          {result.description}
+        </ThemedText>
+      )}
     </Card>
   );
 }

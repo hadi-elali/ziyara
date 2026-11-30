@@ -119,6 +119,7 @@ export default function ReaderScreen() {
               icon="bookmark"
               label={isBookmarked(bookmarkKey) ? t('common.saved') : t('common.save')}
               onPress={() => toggleBookmark(bookmarkKey)}
+              size="compact"
               style={styles.actionButton}
               variant={isBookmarked(bookmarkKey) ? 'primary' : 'ghost'}
             />
@@ -126,6 +127,7 @@ export default function ReaderScreen() {
               icon="copy"
               label={t('reader.copy')}
               onPress={copyText}
+              size="compact"
               style={styles.actionButton}
               variant="ghost"
             />
@@ -134,6 +136,7 @@ export default function ReaderScreen() {
               icon="settings"
               label={t('reader.displaySettings')}
               onPress={() => setShowDisplaySettings((isVisible) => !isVisible)}
+              size="compact"
               style={styles.actionButton}
               variant={showDisplaySettings ? 'primary' : 'ghost'}
             />
@@ -185,16 +188,18 @@ const styles = StyleSheet.create({
   footer: { marginTop: Spacing.four },
   separator: { height: Spacing.three },
   actions: {
-    alignItems: 'center',
     borderRadius: 14,
     borderWidth: StyleSheet.hairlineWidth,
     flexDirection: 'row',
+    flexWrap: 'wrap',
     padding: Spacing.one,
   },
   actionButton: {
-    flex: 1,
-    minHeight: 42,
-    paddingHorizontal: Spacing.one,
+    alignSelf: 'stretch',
+    flexGrow: 1,
+    gap: Spacing.half,
+    maxWidth: '100%',
+    paddingHorizontal: Spacing.half,
   },
   settingsSection: {
     gap: Spacing.three,

@@ -1,6 +1,6 @@
 # Ziyarah – verbindlicher Projektkontext für LLMs
 
-Stand: 29. November 2026
+Stand: 30. November 2026 – anhand des lokalen Arbeitsstands; Remote-Bereitstellung und Gerätezustand wurden an diesem Datum nicht erneut geprüft.
 
 ## Zweck und Pflege
 
@@ -19,9 +19,99 @@ Wenn Dokumentation und Code voneinander abweichen, den Code prüfen, die richtig
 
 ## Produkt in einem Absatz
 
-Ziyarah ist eine produktionsorientierte Expo-App für eine schiitische Ziyarah-Reise in den Irak. Die gesamte App benötigt eine gültige Supabase-Anmeldung; ohne Session bleiben ausschließlich Login, Registrierung und Passwort-Recovery erreichbar. Der lokal gebündelte Katalog enthält wichtige Städte und Orte, Karteninformationen, Suche, Merkliste und religiöse Reader-Inhalte. Die App bietet Deutsch, Englisch und Arabisch, Light/Dark Mode sowie administrative Gruppenfunktionen: dauerhafte Notfallmeldungen mit optionalem einmaligem Standort und Push, Tagesprogramme, Karten- und Navigationsziele, Buswahl, Gruppen mit mehreren Leitern, Familienzuordnung und zustimmungsbasierte Standortanfragen, Weckruf, verpflichtende Statusabfragen, anonyme Fragerunden und Benutzerverwaltung einschließlich endgültiger Kontolöschung durch Admins. Passwort-Recovery und sichere Eigenkonto-Löschung sind implementiert. Religiöse, historische und ortsbezogene Inhalte bleiben bis zu einer qualifizierten Prüfung sichtbar als `needs_review` markiert.
+Ziyarah ist eine produktionsorientierte Expo-App für eine schiitische Ziyarah-Reise in den Irak. Der reguläre Appzugang benötigt eine gültige Supabase-Anmeldung; öffentlich sind die Anmelde- und Recovery-Abläufe sowie auf nativen Geräten das Intro. Für gespeicherte Lesetexte gibt es bei Netzwerkproblemen eine begrenzte Offline-Ausnahme mit gespeicherter Session. Der lokal gebündelte Katalog enthält wichtige Städte und Orte, Karteninformationen, Suche, Merkliste und religiöse Reader-Inhalte. Die App bietet Deutsch, Englisch und Arabisch, Light/Dark Mode sowie administrative Gruppenfunktionen: dauerhafte Notfallmeldungen mit optionalem einmaligem Standort und Push, Tagesprogramme, Karten- und Navigationsziele, Buswahl, Gruppen mit mehreren Leitern, Familienzuordnung und zustimmungsbasierte Standortanfragen, Weckruf, verpflichtende Statusabfragen, anonyme Fragerunden und Benutzerverwaltung einschließlich endgültiger Kontolöschung durch Admins. Passwort-Recovery und sichere Eigenkonto-Löschung sind implementiert. Für religiöse, historische und ortsbezogene Inhalte sind Quellen, Prüfstatus und Rechteprüfung zu beachten; die sichtbare Kennzeichnung hängt von der jeweiligen Ansicht ab.
 
-## Aktueller Funktionsumfang
+## Überblick für eine neue LLM
+
+**Name und Zielgruppe:** Die App heißt für Nutzer **Al-Batoul**; Repository, URL-Scheme und viele technische Bezeichner heißen weiterhin `ziyara`. Sie begleitet eine organisierte schiitische Pilgerreise in den Irak. Sie verbindet einen Reiseführer und religiöse Lesetexte mit der praktischen Organisation einer geschlossenen Reisegruppe. Nutzer sind Reisende, Gruppenleiter, medizinisches Personal, Organisationsteam, Gelehrte und Administratoren. Die erwartete Größenordnung liegt bei etwa 100 Reisenden; dies ist keine garantierte Kapazitätsgrenze oder Lasttest-Zusage.
+
+**Wichtig beim Lesen:** Der folgende Überblick beschreibt den lokalen Code und die vorhandenen Migrationen, nicht automatisch den Zustand installierter Apps oder des entfernten Backends. Die datierten Einträge darunter sind eine erhaltene Änderungshistorie: Formulierungen wie „aktuell“, „neu“, „muss noch ausgerollt werden“, Testzahlen oder Versionsnummern beziehen sich dort auf das jeweilige Datum. Neuere Einträge und dieser Überblick gehen älteren Aussagen vor. Die späteren technischen Abschnitte enthalten ergänzende Details, teils ebenfalls historische Bereitstellungs- und Teststände; vor Entscheidungen den Code und den tatsächlichen Zielzustand prüfen. Es wurden für diese Aktualisierung weder Live-Dienste abgefragt noch Tests ausgeführt.
+
+### Das erleben Reisende
+
+1. Beim nativen Start erscheint ein Introvideo; beim ersten Start wird eine Sprache gewählt. Im Web unterscheidet sich die Reihenfolge des Intros. Danach erfolgt Anmeldung oder Registrierung; Passwort-Recovery ist öffentlich. Die Registrierung kann durch Admins zentral geschlossen werden. Für den regulären Appzugang werden Session und Profil geprüft.
+2. Die fünf Haupt-Tabs sind **Start**, **Karte**, **Suche**, **Merkliste** und **Einstellungen**. Home zeigt unter anderem das heutige Programm, Orte und je nach Konto oder aktueller Situation Bus, Gruppe, Weckruf, Statusabfrage, Fragerunde oder Notfallhinweise. Eine einmalige Funktionseinführung erklärt ausgewählte Bereiche.
+3. Städte und Orte im Irak besitzen Beschreibungen, Bilder und Quellen, Hinweise und zugeordnete empfohlene Handlungen bzw. Lesetexte. Die Suche umfasst Orte, Inhalte, Handlungen und Quellen; Lesezeichen, Leseeinstellungen und Lesepositionen bleiben lokal gespeichert. Orts- und Inhaltsdaten sind kein Ersatz für eine fachliche oder rechtliche Freigabe.
+4. Der Reader zeigt zusammengehörende Absätze mit Arabisch, Umschrift und vorhandenen deutschen bzw. englischen Übersetzungen. Sichtbarkeit und Schriftgröße sind einstellbar; Texte können kopiert oder geteilt werden. Ein versionierter vollständiger Katalog veröffentlichter Servertexte wird lokal gespeichert. Bei einer passenden Offline-Situation mit gespeicherter Session sind gespeicherte Texte auch dann zugänglich, wenn die Profil- oder Statusprüfung wegen Netzwerkproblemen scheitert; eine bekannte aktive Pflichtabfrage hat Vorrang. Das ist kein allgemeiner Gastzugang.
+5. Das Tagesprogramm gilt für die gesamte Reise. Reiseziele erscheinen auf der Karte und können an eine externe Navigation übergeben werden. Ein Nutzer kann seine Reisegruppe, eine gegebenenfalls freigegebene Buswahl und seinen Busstatus sehen. Geplante oder sofortige Weckrufe können individuell bestätigt werden.
+6. Eine aktive Statusabfrage kann den regulären Zugang bis zur Antwort blockieren; Ausnahmen und Fehlerzustände werden server- und clientseitig behandelt. Bei offenen Fragerunden können berechtigte Teilnehmer anonym Fragen einreichen. Bei einem Notfall können angemeldete Nutzer das medizinische Team oder das Organisationsteam kontaktieren: Eine verständliche Ortsangabe ist erforderlich, einmalige Gerätekoordinaten sind freiwillig und erfordern Zustimmung. Es gibt kein Hintergrund- oder Live-Tracking.
+
+### Rollen, Konten und Organisation
+
+| Begriff | Bedeutung und Rechte |
+| --- | --- |
+| `user` | Reguläres Konto; alle neuen Konten beginnen mit dieser Rolle. |
+| `medical_staff` | Reisender mit Postfach für medizinische Notfälle. |
+| `organization_team` | Reisender mit Postfach für organisatorische Notfälle. |
+| `scholar` | Kann Fragerunden verwalten, erhält dadurch keine allgemeinen Adminrechte. |
+| `admin` | Verwaltet Reise, Inhalte, Benutzer und Rollen; erhält beide Notfallarten. Serverprüfungen schützen insbesondere den letzten Admin. |
+| Gruppenleitung | Mitglied einer konkreten Reisegruppe, keine globale App-Rolle. Kann eine persönliche Standortanfrage ausdrücklich ablehnen oder einmalig beantworten. |
+
+Ein Konto kann nur den Inhaber oder zusätzlich Angehörige ohne eigenes Telefon repräsentieren. `party_size` zählt den Inhaber mit; bei Familienregistrierung werden die weiteren Personen erfasst. Registrierung und Konto berücksichtigen außerdem Name, Geburtsdatum, Bruder-/Schwester-Zuordnung, Koffer und benötigte SIM-Karten. Eine **Kontofamilie** ist davon verschieden: Admins fassen damit mehrere eigenständige Konten für die Organisation zusammen. Eine **Reisegruppe** ist eine unabhängige, dauerhafte Zuordnung von Konten mit einem oder mehreren Leitern; ein Konto gehört höchstens einer solchen Gruppe an. Eine **Fahrt** ist ein einzelner Abschnitt der Reise mit mehreren Bussen; höchstens eine Fahrt ist aktiv. Gruppen, Kontofamilien oder Einzelkonten können Bussen zugeordnet werden. Gruppenleiter können Busführer werden; die Fahrt ist unabhängig vom Tagesprogramm.
+
+Admins können andere Konten und Rollen verwalten und Konten unter den serverseitigen Schutzregeln löschen. Nutzer können ihr eigenes Konto nach Bestätigung löschen. Die Recovery-Routen verarbeiten nur dafür bestimmte Links und verlangen danach eine erneute Anmeldung. Rollenänderungen, Löschungen und andere sensible Mutationen werden serverseitig abgesichert; UI-Sperren allein sind keine Berechtigungskontrolle.
+
+### Verwaltung und besondere Abläufe
+
+Das Admin-Dashboard unter `/admin` enthält derzeit 14 Bereiche (`src/features/admin/admin-sections.ts`):
+
+| Bereich | Aufgabe |
+| --- | --- |
+| `organization` | Reisegruppen und Gruppenleitung verwalten; Standortanfragen an Leiter. |
+| `alarm` | Weckrufe sofort auslösen, planen, verwalten und Bestätigungen einsehen. |
+| `push` | Organisatorische Push-Nachrichten mit Empfängerauswahl und Verlauf. |
+| `transport` | Fahrten, Busse, Führung, Zuordnungen und Freigabe der Buswahl. |
+| `program` | Tagesprogramm und zugehörige geplante Push-Hinweise verwalten. |
+| `navigation` | Benannte Reiseziele auf der Karte anlegen und pflegen. |
+| `status` | Pflichtabfragen starten, schließen und auswerten. |
+| `questions` | Anonyme Fragerunden öffnen, schließen und Fragen abhaken. |
+| `families` | Eigenständige Konten zu Kontofamilien zuordnen. |
+| `users` | Konten, Rollen und organisatorische Status verwalten; Benutzer löschen. |
+| `registration` | Registrierung zentral freigeben oder schließen. |
+| `privacy` | Native Bildschirmaufnahmen zentral erlauben oder den Standardschutz verwenden. |
+| `content` | Lesetexte importieren, redaktionell bearbeiten, veröffentlichen oder zurücknehmen. |
+| `shrines` | Zusätzliche Schreine im Ortskatalog anlegen. |
+
+Notfälle werden zunächst dauerhaft für die passenden Teamkonten und alle Admins gespeichert; Push wird anschließend bestmöglich versucht. Eine Expo-Annahme ist keine garantierte Zustellung. Empfänger können Meldungen lesen und abschließen; Admins können sie löschen und einzelne Absender beschränken. Bei Standortanfragen an Gruppenleiter entscheidet der adressierte Leiter vor der einmaligen Freigabe; die freigegebene Position ist höchstens 15 Minuten lesbar. Weckrufe und Tagesprogramm sind unabhängig von Bussen. Frühere Boardingrunden, Eskalationen und ein alter laufender Programmpunkt sind aus dem aktuellen Client entfernt; zugehörige Datenbankobjekte können aus Kompatibilitätsgründen bestehen bleiben. Die heutige Rückmeldung „Im Bus“ ist davon zu unterscheiden.
+
+Anonyme Fragen enthalten keine User- oder Profil-ID am Fragetext. Ein temporärer, für Clients nicht lesbarer Zähler begrenzt die Einsendungen je Konto und Runde; er wird beim Schließen gelöscht. Fragerunden können nach Bruder-/Schwester-Zuordnung eingeschränkt sein. Eine Statusabfrage ist eine andere Funktion: Ihre Antworten sind für die zuständige Auswertung kontobezogen. Admins können in der Benutzerverwaltung Krankheit bzw. leeren Akku markieren.
+
+### Technik und Datenfluss
+
+- **Client:** Expo SDK 57, React Native 0.86, React 19, TypeScript und Expo Router; iOS, Android und Web aus einer Codebasis. Maßgeblich für Paketversionen ist `package.json`, für native Kennungen und Plugins `app.json` (aktuell `de.albatoul.ziyara.app`, Scheme `ziyara`). Node `22.13.0` steht in `.nvmrc`.
+- **Navigation und Zustand:** `src/app/_layout.tsx` bündelt den Root-Navigator und die Provider; `src/app/(tabs)` enthält die fünf Tabs. Fachlogik liegt unter `src/features`, Typen unter `src/domain`, gebündelte Inhalte unter `src/data`, UI-Grundbausteine unter `src/components/ui`. `@/` verweist auf `src/`. Der äußere `ScreenCaptureProvider` und der innere `ReaderCatalogProvider` gehören ebenfalls zum Providerbaum.
+- **Backend:** Supabase Auth, Postgres, RLS, RPCs, Realtime und Edge Functions. `supabase/migrations` beschreibt das versionierte Schema, `src/domain/database.ts` bildet es manuell ab. RLS und serverseitige Auth-/Rollenprüfungen sind maßgeblich; den Publishable Key im Client nicht mit einem privilegierten Service-Role-Key verwechseln. Letzterer und Scheduler-Secrets gehören ausschließlich in geschützte Serverumgebungen.
+- **Synchronisierung:** Fachprovider laden den autoritativen Serverzustand und kombinieren je nach Funktion Realtime, App-Rückkehr und zeitgesteuerte Wiederholung. Relevante Caches sind benutzergebunden; konkurrierende Abfragen werden an mehreren Stellen versioniert. Netzwerklesevorgänge nutzen definierte Timeout- und Fehlerbehandlung. Serverseitige Schreibvorgänge müssen bei Fehlern und Wiederholung auf ihre tatsächlichen Semantiken geprüft werden.
+- **Lesetext-Editor:** Admins importieren Volltext und bearbeiten geordnete Abschnitte. `religious_contents` enthält Text und optionale `reader_blocks`; private Originale liegen in `religious_content_imports`. `published_reader_documents` liefert veröffentlichte Dokumente, `reader_catalog_version` signalisiert Änderungen. Der Client lädt bei Versionsabweichung alle Seiten und prüft die Version erneut. Nativ liegt der Katalog im Dokumentverzeichnis mit AsyncStorage-Zeiger, im Web in IndexedDB. Ein Import oder eine Veröffentlichung belegt keine Rechte- oder Inhaltsprüfung.
+- **Karten:** iOS nutzt Apple Maps via `react-native-maps`; Android Leaflet in einer WebView mit lokal gebündeltem JavaScript/CSS und online geladenen OpenStreetMap-Kacheln; Web eine schematische Karte. Standortzugriffe benötigen Vordergrundberechtigung. Die Android-Kachelversorgung ist ein externer Dienst ohne SLA; Karten und GPS dürfen nicht als garantierte Notfallversorgung verstanden werden.
+- **Sprache und Darstellung:** Deutsch, Englisch und Arabisch, Hell-/Dunkelmodus und Systemmodus. Arabische Texte werden ausgerichtet, die gesamte native Layoutreihenfolge ist nicht vollständig auf RTL umgestellt. Neue UI-Texte in allen drei Wörterbüchern ergänzen.
+- **Datenschutz:** Der native Screenshot-/Aufnahmeschutz wird zentral über `screen_capture_settings` gesteuert; beim Start oder fehlgeschlagenem Abgleich gilt der Standardschutz. Web kann Screenshots nicht verhindern. Es gibt kein externes Crash-Reporting. Push-Tokens und Versandversuche sind nicht für Client-Abfragen freigegeben.
+
+### Inhalt, Verlässlichkeit und Übergabe
+
+Religiöse und historische Aussagen sowie Texte dürfen nicht erfunden werden. Quellen, `verificationStatus` und die bestehende Rechteprüfung beachten; bei fehlender Prüfung gilt der in `AGENTS.md` vorgeschriebene Platzhalter. Es gibt sowohl gebündelte Inhalte als auch veröffentlichte importierte Texte mit offenem Prüfstatus; die Sichtbarkeit einzelner Statuskennzeichnungen variiert nach Oberfläche. Veröffentlichung bedeutet keine fachliche oder rechtliche Freigabe. Bildquellen und Lizenzen stehen am Inhalt und in `docs/PLACE_IMAGE_CREDITS.md`.
+
+Für Entwicklung: `nvm use`, `npm install`, `npx expo start`; benötigt werden `EXPO_PUBLIC_SUPABASE_URL` und `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` in einer nicht eingecheckten Umgebung. `npm run validate` führt Typprüfung, Lint, Jest-Coverage und Expo-Abhängigkeitsprüfung aus; CI prüft zusätzlich Exporte und eine lokale Supabase-Datenbank. Vorwärtsgerichtete Migrationen und relevante SQL-/App-Tests gehören zu Backendänderungen. `supabase db reset --local` löscht die lokale Datenbank; niemals mit einem Remote-Ziel verwechseln.
+
+Für eine Auslieferung müssen insbesondere der tatsächlich deployte Migrations- und Function-Stand, aktuelle native Builds, Push und Scheduler, Recovery-Redirects, Konto-Löschung, Standortfreigaben, Bildschirmaufnahmeschutz, RTL und reale Geräte-/Netzbedingungen geprüft werden. Die Hinweise und Testergebnisse weiter unten belegen nur den jeweils datierten Stand. `20261129000000_control_screen_capture.sql` liegt im lokalen Arbeitsstand; seine Anwendung im Zielprojekt wurde hier nicht überprüft. Die zuletzt dokumentierte Lesetext-Katalogmigration ist vom 28. November; Live-Status vor einer Veröffentlichung erneut prüfen. Store-Metadaten, Datenschutz-/Supportinformationen und qualifizierte Inhalts- und Rechtefreigaben bleiben gesondert zu klären.
+
+Für weitere Details: `AGENTS.md` für verbindliche Regeln, `docs/READER_CONTENT_IMPORT.md` für den Editor und den Katalog, `docs/EMERGENCY_ALERTS.md`, `docs/GENERAL_ALARM.md` sowie die weiteren thematischen Dateien in `docs/`. `docs/IMPLEMENTATION_PLAN.md` ist eine historische Roadmap, keine maßgebliche Beschreibung der heutigen Funktionen.
+
+## Änderungshistorie und ergänzende Details
+
+Die folgenden datierten Einträge dokumentieren den jeweiligen damaligen Stand und können durch spätere Änderungen überholt sein. Für den aktuellen Überblick zuerst die Abschnitte oben lesen.
+
+### Tastatur bei anonymen Fragen vom 29. November 2026
+
+Das Frageformular scrollt beim Öffnen der Tastatur zum fokussierten Eingabebereich mit dem Senden-Button. Auf iOS passt die ScrollView ihre Tastaturabstände nativ an. Auf Android berücksichtigt der `KeyboardAvoidingView` die Höhe der Navigationsleiste und das Formular scrollt nach dem Größenwechsel der ScrollView. Das mehrzeilige Eingabefeld hat eine feste Höhe und scrollt bei langen Fragen intern.
+
+### Zentrale Freigabe von Bildschirmaufnahmen vom 29. November 2026
+
+Unter **Einstellungen → Adminbereich öffnen → Datenschutz → Bildschirmaufnahmen erlauben** steuern Admins den appweiten Screenshot- und Aufnahmeschutz für iOS und Android. Die Migration `20261129000000_control_screen_capture.sql` speichert eine gemeinsame Auswahl in `screen_capture_settings`. Jeder Client kann den Wert lesen. Änderungen sind über `admin_set_screen_capture_allowed` auf Admins beschränkt. Die Einstellung im Adminbereich ist auch über die Web-App erreichbar und steuert die nativen Apps.
+
+Beim Start und bei einem fehlgeschlagenen Abgleich verwendet der Root-Provider den Standardschutz. Mit bestätigter Freigabe schaltet er den Schutz über den vorhandenen Expo-Adapter aus. Realtime, Vordergrundwechsel und Abfragen alle 30 Sekunden bei aktiver App gleichen den Wert ab. Die zentrale Auswahl löst die bisherige lokale Voreinstellung ab. Vor der Auslieferung der Clients muss die Supabase-Migration auf dem Zielprojekt ausgeführt werden.
+
+Die 16 Berechtigungs- und Datenbankprüfungen liefen auf der lokalen Supabase-Datenbank mit vollständigem Rollback. 64 gezielte App-Tests prüfen unter anderem den Abgleich zwischen zwei App-Instanzen und die bestehende Registrierungsfreigabe. TypeScript und die Exporte für iOS, Android und Web bestehen. Lint und Expo Doctor melden die bestehende Home-Warnung beziehungsweise die neun bekannten SDK-Patchabweichungen.
 
 ### Leere Lesekarten auf iOS und Android vom 29. November 2026
 
@@ -669,6 +759,8 @@ Im Browser mit einem frischen Speicher und lesendem Zugriff auf das verknüpfte 
 
 ### Screenshot- und Bildschirmaufnahmeschutz vom 22. Oktober 2026
 
+Seit dem 29. November steuert der Adminbereich den hier beschriebenen appweiten Schutz zentral.
+
 - `RootLayout` aktiviert mit `src/features/privacy/use-screen-capture-protection.ts` einmal appweit `usePreventScreenCapture('ziyara-app')` aus dem bereits installierten `expo-screen-capture ~57.0.4`. Der Schutz gilt auf iOS und Android über alle Routenwechsel hinweg, einschließlich Onboarding, Anmeldung, Reader, Admin und Fehlergrenzen-Fallback. Der Expo-Hook verwaltet Aktivierung und Freigabe beim Mounten beziehungsweise Unmounten des Root-Layouts; einzelne Screens dürfen den appweiten Schlüssel nicht freigeben.
 - Es werden keine Screenshot-Listener und keine zusätzlichen Foto-/Speicherberechtigungen benötigt. Die `.web.ts`-Variante importiert kein natives Modul und bleibt bewusst ohne Wirkung: Browser können Screenshots und Bildschirmaufnahmen nicht verhindern. Die native Integration folgt der [Expo-SDK-57-Dokumentation](https://docs.expo.dev/versions/v57.0.0/sdk/screen-capture/).
 - Paketmanifest, Lockfile und `app.json` werden durch die Integration nicht verändert. Wegen des neu installierten nativen Moduls benötigen bestehende Development-/Produktionsbuilds ohne `expo-screen-capture` einen neuen iOS-/Android-Build. Reale Screenshot- und Aufnahmetests auf beiden Plattformen stehen aus.
@@ -854,7 +946,9 @@ Im Browser mit einem frischen Speicher und lesendem Zugriff auf das verknüpfte 
 
 - Die Namenslisten der Statusabfrage im Adminbereich sind je Kategorie „Ja“, „Nein“ und „Noch offen“ separat über den Kopf mit Chevron auf- und zuklappbar. Sie starten eingeklappt; Konten- und Personenzahlen bleiben sichtbar. Realtime-Ergebnisupdates erhalten die Auswahl, eine neue Abfrage startet wieder eingeklappt. Die Schaltflächen besitzen einen Screenreader-Aufklappstatus und übersetzte Beschriftungen in Deutsch, Englisch und Arabisch; der Aufklappzustand gilt nur für die aktuelle Ansicht.
 
-## Umgesetzte technische Härtung
+## Umgesetzte technische Härtung (historischer Überblick)
+
+Die folgende Aufzählung beschreibt frühere Umsetzungsstände. Insbesondere gelten der inzwischen wieder eingeführte Login-Zwang und die Entfernung der Boardingfunktion gemäß dem Überblick oben.
 
 Die ursprünglich getrennt beauftragten Produktionsphasen sind im aktuellen Worktree wie folgt umgesetzt:
 
@@ -932,7 +1026,7 @@ src/features/admin/         Adminübersicht, Organisation und Push-Direktversand
 src/features/account-families/Adminverwaltung eigenständiger Kontofamilien
 src/features/bus-management/Eigene Buswahl, synchronisierte Adminübersicht und Fahrten-/Busverwaltung
 src/features/daily-program/  Datumsbasierte Tagesplanung, benutzergebundener Cache, Admineditor, Home-Vorschau und vollständige Programmübersicht
-src/features/general-alarm/ Push-Registrierung, Boarding-Erinnerungen, Weckruf-Adminpanel und Routing
+src/features/general-alarm/ Push-Registrierung, historische Erinnerungsbereinigung, Weckruf-Adminpanel und Routing
 src/features/wake-up-call/  Unabhängiger Weckruf, synchronisierte Empfänger und einmalige Bestätigung
 src/features/group-check/   Pflichtabfrage für die Reisegruppe
 src/features/home-lock/     Öffentlicher Datenbankschalter und schwarze Vollbildansicht auf Home
@@ -963,20 +1057,22 @@ Der Alias `@/*` zeigt laut `tsconfig.json` auf `src/*`; `@/assets/*` zeigt auf `
 `src/app/_layout.tsx` verschachtelt Fehlergrenze und Provider in dieser Reihenfolge:
 
 ```text
-AppErrorBoundary
-└── AppI18nProvider
-    └── AppThemeProvider
-        └── AuthProvider
-            └── BusManagementProvider
-                └── TripGroupProvider
-                    └── DailyProgramProvider
-                        └── WakeUpCallProvider
-                            └── GeneralAlarmNotificationsProvider
-                                └── TripGuidanceProvider
-                                    └── GroupCheckProvider
-                                        └── QuestionRoundProvider
-                                            └── OnboardingProvider
-                                                └── RootNavigation
+ScreenCaptureProvider
+└── AppErrorBoundary
+    └── AppI18nProvider
+        └── AppThemeProvider
+            └── AuthProvider
+                └── BusManagementProvider
+                    └── TripGroupProvider
+                        └── DailyProgramProvider
+                            └── WakeUpCallProvider
+                                └── GeneralAlarmNotificationsProvider
+                                    └── TripGuidanceProvider
+                                        └── GroupCheckProvider
+                                            └── QuestionRoundProvider
+                                                └── OnboardingProvider
+                                                    └── ReaderCatalogProvider
+                                                        └── RootNavigation
 ```
 
 Die Reihenfolge ist relevant: Bus-, Reisegruppen-, Tagesprogramm-, Generalalarm-, Reiseziel-, Gruppen- und Fragerundenfunktionen benötigen den Auth-State; Gruppen und Weckrufe benötigen keine aktive Fahrt. Ohne Session überspringen private Provider Tabellenabfragen und Realtime-Kanäle und entfernen lokale Generalalarm-Erinnerungen. Der historisch benannte `TripGuidanceProvider` lädt ausschließlich reiseunabhängige Kartenorte. Der Root-Navigator lädt zunächst lokale Sprache und Darstellung und prüft die bestehende Anmeldung. Geschützte App-Inhalte erfordern eine geprüfte Session. Ohne Session führen direkte Katalog-, Notfall- und unbekannte Links unter Android und iOS zu Intro und Login. Im Web führen sie direkt zum Login. Die äußeren Expo-Systemseiten sind per App-Konfiguration abgeschaltet; eine eigene geschützte `+not-found`-Route übernimmt unbekannte Links. Der native Splash wird erst auf dem zulässigen Startscreen ausgeblendet.
@@ -1016,16 +1112,16 @@ Die Hauptnavigation verwendet weiterhin Expo Router Native Tabs. Auf Android üb
 | `/account` | Session, nicht blockiert | Kontodaten, Personenzahl und Kofferanzahl |
 | `/bus` | Session; aktive Fahrt und verfügbare Busse, ausschließlich eigene Teilnehmerzuordnung | Eigenen Bus wählen und wechseln sowie „Im Bus“/„Noch nicht im Bus“ melden; ohne Boardingrunde |
 | `/alarm` | Session | Unabhängiger Weckruf mit einmaliger Bestätigung |
-| `/emergency` | Session; nicht durch eine offene Pflichtabfrage blockiert; Senden für jede Rolle, rollenbezogenes Postfach für medizinisches Personal und Organisationsteam | Notfall an ein Team mit Freitext, optionalem Ortsnamen und einmaliger Position; Postfach, Lesestatus und Push-Einrichtung |
+| `/emergency` | Session; nicht durch eine offene Pflichtabfrage blockiert; Senden für jede Rolle, rollenbezogenes Postfach für medizinisches Personal und Organisationsteam | Notfall an ein Team mit Freitext, erforderlicher Ortsangabe und optionaler einmaliger Position; Postfach, Lesestatus und Push-Einrichtung |
 | `/emergency-dashboard` | Session und Rolle `medical_staff`, `organization_team` oder `admin`; nicht durch die Pflichtabfrage blockiert | Rollenbezogenes Notfall-Postfach, auch direkt über Push erreichbar |
 | `/group` | Session; eigene Gruppe, Standortanfrage nur für den adressierten Leiter | Gruppenmitglieder und Leiter anzeigen, einmalige Standortanfrage beantworten oder ablehnen |
 | `/program` | Session | Heute und alle veröffentlichten kommenden Tage, gegliedert nach Tag und Ablaufpunkt |
 | `/about`, `/sources`, `/disclaimer` | geprüfte Session, nicht blockiert | Produkt- und Quellenhinweise |
-| `/check-in` | Session; alle Kontorollen sind bei unbeantworteter aktiver oder unsicherer Abfrage blockiert, außer krankmarkierten Konten | verpflichtende Ja-/Nein-Antwort |
+| `/check-in` | Session; alle Kontorollen sind bei unbeantworteter aktiver oder unsicherer Abfrage blockiert, außer als krank oder mit leerem Akku markierten Konten | verpflichtende Ja-/Nein-Antwort |
 | `/question-round` | Session bei offener Runde mit passender Bruder-/Schwester-Zuordnung | anonyme Frage absenden; andernfalls Teilnahmehinweis |
 | `/question-round-management` | Session und Rolle `admin` oder `scholar`; nicht blockiert | Fragerunden öffnen und schließen, anonyme Fragen lesen und abhaken |
-| `/admin` | Admin-Session, nicht blockiert | Quadratisches Kachelraster der dreizehn Verwaltungsbereiche |
-| `/admin/[section]` | Admin-Session, nicht blockiert; dreizehn erlaubte Bereichsnamen einschließlich `shrines` | Einzelne Verwaltungsfunktion auf eigener Stack-Seite mit Zurück zur Übersicht |
+| `/admin` | Admin-Session, nicht blockiert | Kachelraster der vierzehn Verwaltungsbereiche |
+| `/admin/[section]` | Admin-Session, nicht blockiert; vierzehn erlaubte Bereichsnamen einschließlich `privacy` und `shrines` | Einzelne Verwaltungsfunktion auf eigener Stack-Seite mit Zurück zur Übersicht |
 
 Neue Hauptscreens unter `src/app` anlegen. Zentrale dynamische URLs über `src/features/navigation/routes.ts` erzeugen und Routenparameter mit `singleRouteParam` normalisieren. Geschützte Screens werden mit `RequireAuth` innerhalb des Screens abgesichert, damit ein Deep Link ohne Session gezielt `/login` samt geprüftem internem Rücksprungziel öffnet. Die Allowlist verhindert externe oder unbekannte Redirectziele. RLS und die serverseitigen RPC-Prüfungen bleiben unabhängig vom Client-Guard die eigentliche Sicherheitsinstanz.
 

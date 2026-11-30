@@ -10,6 +10,7 @@ export const adminSections = [
   'families',
   'users',
   'registration',
+  'privacy',
   'content',
   'shrines',
 ] as const;
@@ -28,6 +29,7 @@ export const adminSectionTitleKeys: Record<AdminSection, string> = {
   families: 'admin.section.families.title',
   users: 'admin.section.users.title',
   registration: 'admin.registration.title',
+  privacy: 'admin.privacy.title',
   content: 'contentImport.title',
   shrines: 'shrines.title',
 };
