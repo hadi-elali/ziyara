@@ -28,12 +28,12 @@ select set_config('request.jwt.claim.sub', '22030000-0000-0000-0000-000000000001
 set local role authenticated;
 select throws_ok(
   $$ select public.open_question_round() $$, '22023',
-  'Bitte wähle Brüder oder Schwestern für die Fragerunde aus.',
+  'Bitte wähle alle, Brüder oder Schwestern für die Fragerunde aus.',
   'older clients cannot open an unrestricted round'
 );
 select throws_ok(
   $$ select public.open_question_round(null::public.member_type) $$, '22023',
-  'Bitte wähle Brüder oder Schwestern für die Fragerunde aus.',
+  'Bitte wähle alle, Brüder oder Schwestern für die Fragerunde aus.',
   'an explicit audience is mandatory'
 );
 select lives_ok($$ select public.open_question_round('brother') $$, 'admins can open a brothers round');

@@ -1,14 +1,13 @@
 import { useCallback, useEffect, useRef } from 'react';
 import { AppState, type FlatList, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 
-import type { TextParagraph } from '@/domain/types';
 import { useReadingPosition } from '@/features/storage/useReadingPosition';
 
 type ScrollEvent = NativeSyntheticEvent<NativeScrollEvent>;
 
-export function useReaderScrollPosition(slug: string | undefined) {
+export function useReaderScrollPosition<Item>(slug: string | undefined) {
   const { loaded, positions, saveReadingPosition } = useReadingPosition();
-  const listRef = useRef<FlatList<TextParagraph>>(null);
+  const listRef = useRef<FlatList<Item>>(null);
   const restoredSlugRef = useRef<string | null>(null);
   const pendingPositionRef = useRef<{ slug: string; offset: number } | null>(null);
   const saveTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);

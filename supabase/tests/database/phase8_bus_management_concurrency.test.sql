@@ -144,11 +144,11 @@ do $$
 begin
   perform extensions.dblink_connect(
     'phase8_respond_first',
-    'host=supabase_db_ziyara port=5432 dbname=postgres user=postgres password=postgres'
+    format('host=%s port=%s dbname=%s user=postgres password=postgres', inet_server_addr(), current_setting('port'), current_database())
   );
   perform extensions.dblink_connect(
     'phase8_close_second',
-    'host=supabase_db_ziyara port=5432 dbname=postgres user=postgres password=postgres'
+    format('host=%s port=%s dbname=%s user=postgres password=postgres', inet_server_addr(), current_setting('port'), current_database())
   );
   perform extensions.dblink_send_query(
     'phase8_respond_first',
@@ -230,11 +230,11 @@ do $$
 begin
   perform extensions.dblink_connect(
     'phase8_close_first',
-    'host=supabase_db_ziyara port=5432 dbname=postgres user=postgres password=postgres'
+    format('host=%s port=%s dbname=%s user=postgres password=postgres', inet_server_addr(), current_setting('port'), current_database())
   );
   perform extensions.dblink_connect(
     'phase8_respond_second',
-    'host=supabase_db_ziyara port=5432 dbname=postgres user=postgres password=postgres'
+    format('host=%s port=%s dbname=%s user=postgres password=postgres', inet_server_addr(), current_setting('port'), current_database())
   );
   perform extensions.dblink_send_query(
     'phase8_close_first',

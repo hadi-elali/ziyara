@@ -35,12 +35,23 @@ export function adminSectionRoute(section: AdminSection): Href & ProtectedRouteP
   return `/admin/${section}` as Href & ProtectedRoutePath;
 }
 
+export function adminReaderEditRoute(contentId: string, blockNumber?: number): Href {
+  return {
+    pathname: '/admin/[section]',
+    params: { section: 'content', contentId, ...(blockNumber === undefined ? {} : { block: String(blockNumber) }) },
+  };
+}
+
 export function cityRoute(city: string): Href {
   return `/city/${routeSegment(city)}` as Href;
 }
 
 export function placeRoute(slug: string): Href {
   return `/place/${routeSegment(slug)}` as Href;
+}
+
+export function biographyRoute(slug: string): Href {
+  return `/biography/${routeSegment(slug)}` as Href;
 }
 
 export function readerRoute(slug: string): Href {

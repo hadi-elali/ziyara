@@ -39,7 +39,7 @@ export function AdminDailyProgramPanel() {
   const theme = useTheme();
   const cardColors = { backgroundColor: theme.accentSoft, borderColor: theme.accent };
   const { language, t } = useI18n();
-  const { hasSyncError, isLoading, programs, refresh, syncErrorMessage } = useDailyProgram();
+  const { hasHistorySnapshot, hasSyncError, isLoading, programs, refresh, syncErrorMessage } = useDailyProgram();
   const [selectedStartDate, setStartDate] = useState<string | null>(null);
   const startDate = selectedStartDate ?? nextDailyProgramDate(programs);
   const [dayCount, setDayCount] = useState<number>(1);
@@ -65,6 +65,7 @@ export function AdminDailyProgramPanel() {
   const startDateValid = parseLocalISODate(startDate) !== null;
   const formValid =
     startDateValid &&
+    (startDate >= localISODate() || hasHistorySnapshot) &&
     drafts.length === dayCount &&
     drafts.every(
       (draft, index) =>
@@ -143,7 +144,7 @@ export function AdminDailyProgramPanel() {
       if (error) {
         setSaveErrorMessage(error.message);
       } else {
-        await refresh();
+        await refresh(true);
         setSaveState('saved');
       }
     } catch (error) {

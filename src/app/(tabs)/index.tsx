@@ -45,8 +45,7 @@ export default function HomeScreen() {
   const theme = useTheme();
   const { language, t } = useI18n();
   const { isAdmin, profile, session } = useAuth();
-  const { activeTrip: activeBusTrip, participants: busParticipants } = useBusManagement();
-  const hasBusAssignment = busParticipants.some((participant) => participant.profile_id === profile?.id);
+  const { home: { hasBusAssignment, isBusSelectionAvailable } } = useBusManagement();
   const { activeCheck, currentResponse } = useGroupCheck();
   const { groups: tripGroups } = useTripGroups();
   const {
@@ -167,7 +166,7 @@ export default function HomeScreen() {
         </View>
       ) : null}
 
-      {session && activeBusTrip?.bus_selection_started_at ? (
+      {session && isBusSelectionAvailable ? (
         <View
           style={[
             styles.notice,

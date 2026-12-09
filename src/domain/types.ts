@@ -96,6 +96,15 @@ export type PlaceImage = {
   };
 };
 
+export type CityBiography = {
+  slug: string;
+  city: string;
+  name: Record<'de' | 'en' | 'ar', string>;
+  cover: number;
+  pdf: number;
+  verificationStatus: 'needs_review';
+};
+
 export type Place = {
   isRemote?: boolean;
   sourceUrl?: string;

@@ -123,5 +123,15 @@ export const shrinePlaceImages: Partial<Record<string, PlaceImage[]>> = {
       },
     },
   ],
-  // Sharifa currently has no bundled photo with a verified free license.
+  'custom-sharifa-bint-al-hasan-hilla': [
+    {
+      id: 'sharifa-bint-al-hasan',
+      asset: require('@/assets/images/places/sharifa-bint-al-hasan-duas.jpg'),
+      description: 'Innenansicht des Schreins von Sharifa bint al-Hasan in Hilla.',
+      source: {
+        title: 'Duas.org',
+        url: 'https://www.duas.org/lsharifa.jpg',
+      },
+    },
+  ],
 };

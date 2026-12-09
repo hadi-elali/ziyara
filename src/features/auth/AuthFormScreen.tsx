@@ -23,7 +23,6 @@ import { PasswordInput } from "@/components/ui/password-input";
 import { MaxContentWidth, Spacing } from "@/constants/theme";
 import type { MemberType } from "@/domain/database";
 import { maximumRegistrationFamilyMembers } from "@/domain/registration";
-import { LuggageCountField } from "@/features/auth/LuggageCountField";
 import { BirthDateField } from "@/features/auth/BirthDateField";
 import { getAgeFromBirthDate, getBirthDate } from "@/features/auth/birth-date";
 import {
@@ -34,7 +33,6 @@ import { normalizeRegistrationFamilyMembers } from "@/features/auth/registration
 import { SimCardCountField } from "@/features/auth/SimCardCountField";
 import { useAuth } from "@/features/auth/auth-context";
 import { useRegistrationAvailability } from "@/features/auth/use-registration-availability";
-import { getLuggageCount } from "@/features/auth/luggage-count";
 import { getSimCardCount } from "@/features/auth/sim-card-count";
 import { useI18n } from "@/features/i18n/i18n";
 import {
@@ -71,7 +69,6 @@ export function AuthFormScreen({ mode, returnTo }: AuthFormScreenProps) {
   const [memberType, setMemberType] = useState<MemberType | null>(null);
   const [accountCoverage, setAccountCoverage] =
     useState<AccountCoverage | null>(null);
-  const [luggageCount, setLuggageCount] = useState("0");
   const [simCardCount, setSimCardCount] = useState("0");
   const [familyMembers, setFamilyMembers] = useState<RegistrationFamilyDraft[]>([
     { id: 0, name: "", surname: "", birthDate: "" },
@@ -99,7 +96,6 @@ export function AuthFormScreen({ mode, returnTo }: AuthFormScreenProps) {
     const normalizedAge = normalizedBirthDate
       ? getAgeFromBirthDate(normalizedBirthDate)
       : null;
-    const normalizedLuggageCount = getLuggageCount(luggageCount);
     const normalizedSimCardCount = getSimCardCount(simCardCount);
     const normalizedFamilyMembers = accountCoverage === "family"
       ? normalizeRegistrationFamilyMembers(familyMembers)
@@ -142,11 +138,6 @@ export function AuthFormScreen({ mode, returnTo }: AuthFormScreenProps) {
       normalizedFamilyMembers === null
     ) {
       showFeedback(t("auth.familyMembers.validation"), true);
-      return;
-    }
-
-    if (isRegister && normalizedLuggageCount === null) {
-      showFeedback(t("luggage.validation.count"), true);
       return;
     }
 
@@ -195,7 +186,7 @@ export function AuthFormScreen({ mode, returnTo }: AuthFormScreenProps) {
           password,
           memberType,
           normalizedPartySize,
-          normalizedLuggageCount ?? 0,
+          0, // Initial suitcase count for the account.
           normalizedSimCardCount ?? 0,
           normalizedFamilyMembers ?? [],
           normalizedBirthDate ?? undefined,
@@ -452,11 +443,11 @@ export function AuthFormScreen({ mode, returnTo }: AuthFormScreenProps) {
                       />
                     ) : null}
 
-                    <LuggageCountField
-                      disabled={isSubmitting}
-                      onChange={setLuggageCount}
-                      value={luggageCount}
-                    />
+                    <ThemedView type="accentSoft" style={styles.luggageNotice}>
+                      <ThemedText type="smallBold">
+                        {t("luggage.registrationNotice")}
+                      </ThemedText>
+                    </ThemedView>
 
                     <SimCardCountField
                       disabled={isSubmitting}
@@ -715,6 +706,10 @@ const styles = StyleSheet.create({
   field: {
     gap: Spacing.two,
     minWidth: 0,
+  },
+  luggageNotice: {
+    borderRadius: 8,
+    padding: Spacing.three,
   },
   choiceRow: {
     flexDirection: "row",

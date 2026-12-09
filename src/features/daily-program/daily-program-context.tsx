@@ -1,12 +1,5 @@
 import {
-  createContext,
-  type PropsWithChildren,
-  useCallback,
-  useContext,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
+  createContext, type PropsWithChildren, useCallback, useContext, useEffect, useRef, useState,
 } from 'react';
 import { AppState, Platform } from 'react-native';
 
@@ -14,192 +7,178 @@ import type { DailyProgram } from '@/domain/database';
 import { useAuth } from '@/features/auth/auth-context';
 import { supabase } from '@/features/auth/supabase';
 import { useDailyProgramCache } from '@/features/daily-program/daily-program-cache';
+import { localISODate } from '@/features/daily-program/daily-program-state';
+import { useCoalescedRead } from '@/features/network/coalesced-read';
 import {
-  getOriginalErrorMessage,
-  getSupabaseReadFailureKind,
-  type SupabaseReadFailureKind,
-  withSupabaseReadTimeout,
+  getOriginalErrorMessage, getSupabaseReadFailureKind, type SupabaseReadFailureKind, withSupabaseReadTimeout,
 } from '@/features/network/supabase-read';
-
-type SyncState = 'error' | 'loading' | 'ready' | 'refreshing';
 
 type DailyProgramContextValue = {
   hasProgramSnapshot: boolean;
+  hasHistorySnapshot: boolean;
   hasSyncError: boolean;
   isLoading: boolean;
   isRefreshing: boolean;
   programs: DailyProgram[];
-  refresh: () => Promise<void>;
+  refresh: (afterChange?: boolean) => Promise<void>;
   syncErrorMessage: string | null;
   syncErrorKind: SupabaseReadFailureKind | null;
 };
 
 const DailyProgramContext = createContext<DailyProgramContextValue | null>(null);
-const fallbackRefreshIntervalMs = 120_000;
-const fallbackRefreshJitterMs = 30_000;
+let nextChannelId = 0;
+// Realtime has no replay guarantee while a join still looks healthy.
+const maxAgeMs = 10 * 60_000;
 
-export function DailyProgramProvider({ children }: PropsWithChildren) {
-  const { isLoading: isAuthLoading, session } = useAuth();
-  const userId = session?.user.id ?? null;
-  const previousUserIdRef = useRef(userId);
-  const syncedUserIdRef = useRef<string | null>(null);
-  const stateVersionRef = useRef(0);
-  const [programCache, setProgramCache] = useDailyProgramCache();
-  const [programs, setPrograms] = useState<DailyProgram[]>([]);
-  const [syncedUserId, setSyncedUserId] = useState<string | null>(null);
-  const [syncState, setSyncState] = useState<SyncState>('loading');
-  const [syncErrorMessage, setSyncErrorMessage] = useState<string | null>(null);
-  const [syncErrorKind, setSyncErrorKind] = useState<SupabaseReadFailureKind | null>(null);
+export function DailyProgramProvider({ children, history = false }: PropsWithChildren<{ history?: boolean }>) {
+  const { isAdmin, isLoading: isAuthLoading, session } = useAuth();
+  const userId = session?.user.id;
+  const includeHistory = Boolean(history && isAdmin);
+  const scope = userId ? `${userId}:${includeHistory}` : null;
+  const [cache, saveCache] = useDailyProgramCache();
+  const version = useRef(0);
+  const activeScope = useRef(scope);
+  const lastSuccess = useRef(0);
+  const [sync, setSync] = useState<{
+    scope: string | null;
+    busy: boolean;
+    error: { kind: SupabaseReadFailureKind; message: string | null } | null;
+  }>({ scope: null, busy: false, error: null });
 
-  useEffect(() => {
-    if (previousUserIdRef.current === userId) return;
-    previousUserIdRef.current = userId;
-    stateVersionRef.current += 1;
-    syncedUserIdRef.current = null;
-    setPrograms([]);
-    setSyncedUserId(null);
-    setSyncErrorMessage(null);
-    setSyncErrorKind(null);
-    setSyncState(userId ? 'loading' : 'ready');
-  }, [userId]);
-
-  const refresh = useCallback(async () => {
-    const requestVersion = ++stateVersionRef.current;
-
-    if (!userId) {
-      setPrograms([]);
-      syncedUserIdRef.current = null;
-      setSyncedUserId(null);
-      setSyncErrorMessage(null);
-      setSyncErrorKind(null);
-      setSyncState('ready');
-      return;
-    }
-
-    setSyncState((current) =>
-      syncedUserIdRef.current === userId && current !== 'loading' ? 'refreshing' : 'loading',
-    );
-
+  const load = useCallback(async () => {
+    if (!userId || activeScope.current !== scope) return;
+    const generation = version.current;
+    setSync({ scope, busy: true, error: null });
     try {
-      const { data, error } = await withSupabaseReadTimeout((signal) =>
-        supabase
-          .from('daily_programs')
-          .select(
-            'id, program_date, title, details, published_by_profile_id, push_scheduled_at, push_started_at, created_at, updated_at, items:daily_program_items(id, program_id, position, details, push_scheduled_at, push_started_at)',
-          )
-          .order('program_date')
-          .abortSignal(signal),
-      );
+      const { data, error } = await withSupabaseReadTimeout((signal) => {
+        const table = supabase.from('daily_programs');
+        const projection = 'id, program_date, title, items:daily_program_items(id, program_id, position, details, push_scheduled_at, push_started_at)';
+        // The editor needs the original whitespace and can open past dates.
+        const query = includeHistory
+          ? table.select(`details, ${projection}`)
+          : table.select(projection).gte('program_date', localISODate());
+        return query.order('program_date').abortSignal(signal);
+      });
       if (error) throw error;
-
-      if (requestVersion === stateVersionRef.current) {
-        const nextPrograms = data ?? [];
-        setPrograms(nextPrograms);
-        setProgramCache({ programs: nextPrograms, userId });
-        syncedUserIdRef.current = userId;
-        setSyncedUserId(userId);
-        setSyncErrorMessage(null);
-        setSyncErrorKind(null);
-        setSyncState('ready');
-      }
+      if (generation !== version.current) return;
+      const programs = (data ?? []).map((row) => ({
+        ...row,
+        details: 'details' in row && typeof row.details === 'string' ? row.details :
+          [...row.items].sort((a, b) => a.position - b.position).map((item) => item.details).join('\n'),
+      }));
+      lastSuccess.current = Date.now();
+      saveCache({ programs, userId, includesHistory: includeHistory });
+      setSync({ scope, busy: false, error: null });
     } catch (error) {
-      if (requestVersion === stateVersionRef.current) {
-        setSyncErrorMessage(getOriginalErrorMessage(error));
-        setSyncErrorKind(getSupabaseReadFailureKind(error));
-        setSyncState('error');
-      }
+      if (generation !== version.current) return;
+      lastSuccess.current = 0;
+      setSync({ scope, busy: false, error: {
+        kind: getSupabaseReadFailureKind(error), message: getOriginalErrorMessage(error),
+      } });
     }
-  }, [setProgramCache, userId]);
+  }, [includeHistory, saveCache, scope, userId]);
+  const reads = useCoalescedRead(load);
 
   useEffect(() => {
-    if (isAuthLoading) return;
-    const initialRefreshTimeout = setTimeout(() => void refresh(), 0);
+    activeScope.current = scope;
+    if (isAuthLoading || !userId) return;
+    let active = AppState.currentState !== 'background' && AppState.currentState !== 'inactive';
+    let dirty = true;
+    let connected = false;
+    let stopped = false;
+    let date = localISODate();
+    let pending: ReturnType<typeof setTimeout>;
+    let timer: ReturnType<typeof setTimeout>;
+    const visible = () => Platform.OS === 'web' && typeof document !== 'undefined'
+      ? document.visibilityState !== 'hidden' : active;
 
-    if (!userId) {
-      return () => {
-        clearTimeout(initialRefreshTimeout);
-        stateVersionRef.current += 1;
-      };
+    function reconcile() {
+      if (!visible() || stopped) return;
+      const today = localISODate();
+      if (dirty || date !== today || Date.now() - lastSuccess.current >= maxAgeMs) {
+        const changed = dirty || date !== today;
+        dirty = false;
+        date = today;
+        void reads.refresh(changed);
+      }
     }
 
-    const channel = supabase
-      .channel(`daily-program-state:${userId}`)
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'daily_programs' },
-        () => void refresh(),
-      )
-      .subscribe();
-
-    let pollingTimeout: ReturnType<typeof setTimeout> | null = null;
-    let stopped = false;
-    const scheduleFallbackRefresh = () => {
+    function invalidate() {
       if (stopped) return;
-      const delay = fallbackRefreshIntervalMs + Math.random() * fallbackRefreshJitterMs;
-      pollingTimeout = setTimeout(() => void refresh().finally(scheduleFallbackRefresh), delay);
-    };
-    scheduleFallbackRefresh();
+      dirty = true;
+      clearTimeout(pending);
+      pending = setTimeout(reconcile, 100);
+    }
 
-    const appStateSubscription =
-      Platform.OS === 'web'
-        ? null
-        : AppState.addEventListener('change', (state) => {
-            if (state === 'active') void refresh();
-          });
+    const channel = supabase.channel(`daily-program-state:${userId}:${++nextChannelId}`);
+    channel.on('system', {}, (message) => {
+      // The WebSocket can join before the Postgres subscription catches up.
+      if (message.extension === 'postgres_changes' && message.status === 'ok') invalidate();
+    });
+    // Publishing, scheduling and claiming all update the parent. Subscribing to
+    // both tables fans out each agenda edit to every connected device twice or more.
+    channel.on('postgres_changes', { event: '*', schema: 'public', table: 'daily_programs' }, invalidate);
+    channel.subscribe((status) => {
+      connected = status === 'SUBSCRIBED';
+      if (connected) invalidate(); // Cover edits missed before joining or while disconnected.
+    });
+    invalidate();
 
+    function scheduleCheck() {
+      const now = new Date();
+      const midnight = new Date(now);
+      midnight.setHours(24, 0, 0, 0);
+      // Check freshness and the local date without reading on every timer tick.
+      timer = setTimeout(() => {
+        if (!connected) dirty = true;
+        reconcile();
+        scheduleCheck();
+      }, Math.min(midnight.getTime() - now.getTime(), 60_000 + Math.random() * 30_000));
+    }
+    scheduleCheck();
+    const app = AppState.addEventListener('change', (state) => {
+      active = state === 'active';
+      if (active) reconcile();
+    });
+    if (Platform.OS === 'web' && typeof window !== 'undefined') {
+      window.addEventListener('online', invalidate);
+      document.addEventListener('visibilitychange', reconcile);
+    }
     return () => {
+      activeScope.current = null;
       stopped = true;
-      clearTimeout(initialRefreshTimeout);
-      if (pollingTimeout) clearTimeout(pollingTimeout);
-      appStateSubscription?.remove();
-      stateVersionRef.current += 1;
+      clearTimeout(pending);
+      clearTimeout(timer);
+      app.remove();
+      if (Platform.OS === 'web' && typeof window !== 'undefined') {
+        window.removeEventListener('online', invalidate);
+        document.removeEventListener('visibilitychange', reconcile);
+      }
+      version.current += 1;
+      reads.reset();
       void supabase.removeChannel(channel);
     };
-  }, [isAuthLoading, refresh, userId]);
+  }, [isAuthLoading, reads, scope, userId]);
 
-  const cachedPrograms =
-    userId && programCache?.userId === userId ? programCache.programs : null;
-  const hasProgramSnapshot =
-    Boolean(userId) && (syncedUserId === userId || cachedPrograms !== null);
-
-  const value = useMemo<DailyProgramContextValue>(
-    () => {
-      const visiblePrograms =
-        syncedUserId === userId ? programs : (cachedPrograms ?? []);
-
-      return {
-        hasProgramSnapshot,
-        hasSyncError: syncState === 'error',
-        isLoading: syncState === 'loading' && !hasProgramSnapshot,
-        isRefreshing:
-          syncState === 'refreshing' ||
-          (syncState === 'loading' && hasProgramSnapshot),
-        programs: visiblePrograms,
-        refresh,
-        syncErrorMessage,
-        syncErrorKind,
-      };
-    },
-    [
-      cachedPrograms,
-      hasProgramSnapshot,
-      programs,
-      refresh,
-      syncedUserId,
-      syncErrorMessage,
-      syncErrorKind,
-      syncState,
-      userId,
-    ],
-  );
-
+  const snapshot = userId && cache?.userId === userId
+    ? cache : null;
+  const current = sync.scope === scope ? sync : null;
+  const value: DailyProgramContextValue = {
+    hasProgramSnapshot: Boolean(snapshot),
+    hasHistorySnapshot: Boolean(snapshot && snapshot.includesHistory !== false),
+    hasSyncError: Boolean(current?.error),
+    isLoading: Boolean(userId && !snapshot && !current?.error),
+    isRefreshing: Boolean(snapshot && (!current || current.busy)),
+    programs: snapshot?.programs ?? [],
+    refresh: reads.refresh,
+    syncErrorKind: current?.error?.kind ?? null,
+    syncErrorMessage: current?.error?.message ?? null,
+  };
   return <DailyProgramContext.Provider value={value}>{children}</DailyProgramContext.Provider>;
 }
 
 export function useDailyProgram() {
   const value = useContext(DailyProgramContext);
-  if (!value) {
-    throw new Error('useDailyProgram must be used inside DailyProgramProvider.');
-  }
+  if (!value) throw new Error('useDailyProgram must be used inside DailyProgramProvider.');
   return value;
 }

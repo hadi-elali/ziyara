@@ -52,9 +52,11 @@ update public.admin_push_notification_attempts set accepted = true, completed_at
 update public.admin_push_notification_attempts set accepted = false, completed_at = now(), error_code = 'DeviceNotRegistered'
   where id = (select max(id) from public.admin_push_notification_attempts where message_id = current_setting('test.broadcast_id')::bigint);
 select throws_ok($$update public.admin_push_notification_attempts set error_code = 'ExpoPushToken[secret]' where message_id = current_setting('test.broadcast_id')::bigint$$, '23514', null, 'diagnostics reject raw tokens');
+reset role;
 delete from public.push_notification_devices where expo_push_token = 'ExpoPushToken[broadcastfixtureuser0001]';
 insert into public.push_notification_devices(profile_id, expo_push_token, platform)
   select id, 'ExpoPushToken[broadcastfixturelater001]', 'ios' from public.profiles where user_id = '84000000-0000-0000-0000-000000000002';
+set local role service_role;
 select is((select count(*) from public.claim_admin_push_notifications(current_setting('test.broadcast_id')::bigint,'84000000-0000-0000-0000-000000000001')), 0::bigint, 'late registration cannot receive an earlier message');
 reset role;
 set local role authenticated;
@@ -71,9 +73,11 @@ insert into public.push_notification_devices(profile_id, expo_push_token, platfo
 set local role service_role;
 select is((select count(*) from public.claim_admin_push_notifications(current_setting('test.batch_id')::bigint,'84000000-0000-0000-0000-000000000001')), 100::bigint, 'claim batch limited to 100');
 -- Remove and reassign devices before claiming the remaining snapshot.
+reset role;
 delete from public.push_notification_devices where expo_push_token = 'ExpoPushToken[broadcastbatchfixture101]';
 update public.push_notification_devices set profile_id = (select id from public.profiles where user_id = '84000000-0000-0000-0000-000000000001')
   where expo_push_token = 'ExpoPushToken[broadcastbatchfixture100]';
+set local role service_role;
 select is((select count(*) from public.claim_admin_push_notifications(current_setting('test.batch_id')::bigint,'84000000-0000-0000-0000-000000000001')), 2::bigint, 'remaining batch excludes removed and reassigned devices');
 select is((select count(*) from public.admin_push_notification_attempts where message_id = current_setting('test.batch_id')::bigint and error_code = 'device_unregistered'), 2::bigint, 'removed devices recorded without deleting history');
 select is((select count(*) from public.claim_admin_push_notifications(current_setting('test.batch_id')::bigint,'84000000-0000-0000-0000-000000000001')), 0::bigint, 'all batches remain idempotent');

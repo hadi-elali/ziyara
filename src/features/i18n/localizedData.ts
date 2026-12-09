@@ -53,6 +53,18 @@ const genericPlaceCopy: Record<Exclude<Language, 'de'>, Required<Pick<
 };
 
 const placeTranslations: Record<string, Partial<Record<Language, PlaceTranslation>>> = {
+  'custom-sharifa-bint-al-hasan-hilla': {
+    en: {
+      imageDescriptions: {
+        'sharifa-bint-al-hasan': 'Interior of the shrine of Sharifa bint al-Hasan in Hilla.',
+      },
+    },
+    ar: {
+      imageDescriptions: {
+        'sharifa-bint-al-hasan': 'مشهد من داخل مرقد شريفة بنت الحسن في الحلة.',
+      },
+    },
+  },
   'place-imam-hussain': {
     en: {
       name: 'Shrine of Imam Hussain',
@@ -132,7 +144,7 @@ const placeTranslations: Record<string, Partial<Record<Language, PlaceTranslatio
         'Al-Mukhayyam recalls the camp of Imam Hussain (a.) and his family on the day of Ashura. It invites visitors to reflect on patience, hardship, and trust in Allah.',
       historicalNotes: '',
       imageDescriptions: {
-        'al-mukhayam': 'View of Al-Mukhayyam, the camp area of Imam Hussain in Karbala.',
+        'mukhayyam-battle-of-karbala': 'Painting of the Battle of Karbala showing Imam Hussain’s camp.',
       },
     },
     ar: {
@@ -142,7 +154,7 @@ const placeTranslations: Record<string, Partial<Record<Language, PlaceTranslatio
         'يذكّر المخيّم الحسيني بمخيم الإمام الحسين (ع) وأهل بيته يوم عاشوراء. وهو مكان يدعو إلى التأمل في الصبر والابتلاء والتوكل على الله.',
       historicalNotes: '',
       imageDescriptions: {
-        'al-mukhayam': 'منظر للمخيم، موضع خيام الإمام الحسين في كربلاء.',
+        'mukhayyam-battle-of-karbala': 'لوحة لمعركة كربلاء تُظهر مخيم الإمام الحسين.',
       },
     },
   },
@@ -821,20 +833,22 @@ export function formatPlaceLocation(place: Place, language: Language, includeCou
 }
 
 export function localizePlace(place: Place, language: Language): Place {
-  if (language === 'de' || place.isRemote) {
+  if (language === 'de') {
     return place;
   }
 
   const patch = placeTranslations[place.id]?.[language];
-  const generic = genericPlaceCopy[language];
+  const localized = place.isRemote ? place : { ...place, ...genericPlaceCopy[language], ...patch };
+  const imageDescriptions = patch?.imageDescriptions;
+  if (!imageDescriptions) {
+    return localized;
+  }
 
   return {
-    ...place,
-    ...generic,
-    ...patch,
+    ...localized,
     images: place.images.map((image) => ({
       ...image,
-      description: patch?.imageDescriptions?.[image.id] ?? image.description,
+      description: imageDescriptions[image.id] ?? image.description,
     })),
   };
 }

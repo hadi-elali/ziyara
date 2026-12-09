@@ -37,7 +37,7 @@ export async function listReaderDrafts() {
 
 export async function readReaderDraft(id: string): Promise<ReaderDraft> {
   const { data: row, error: rowError } = await withSupabaseReadTimeout((signal) => supabase
-    .from('religious_contents').select('*').eq('id', id).abortSignal(signal).single());
+    .from('religious_contents').select('*').eq('id', id).eq('is_imported', true).abortSignal(signal).single());
   if (rowError) throw rowError;
   const { data: original, error: originalError } = await withSupabaseReadTimeout((signal) => supabase
     .from('religious_content_imports').select('*').eq('content_id', id).abortSignal(signal).maybeSingle());
@@ -66,4 +66,12 @@ export async function saveReaderDraft(draft: ReaderDraft, publish: boolean) {
   });
   if (error) throw error;
   return data;
+}
+
+export async function deleteReaderDraft(id: string, updatedAt: string) {
+  const { error } = await supabase.rpc('admin_delete_reader_content', {
+    p_content_id: id,
+    p_expected_updated_at: updatedAt,
+  });
+  if (error) throw error;
 }

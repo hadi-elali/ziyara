@@ -165,10 +165,10 @@ export function AdminBusManagementPanel({
 
       if (result.error) {
         setActionErrorMessage(actionErrorText(result.error));
-        await refresh();
+        await refresh(true);
       } else {
         await onSuccess?.(result);
-        await refresh();
+        await refresh(true);
       }
     } catch (error) {
       setActionErrorMessage(actionErrorText(error));

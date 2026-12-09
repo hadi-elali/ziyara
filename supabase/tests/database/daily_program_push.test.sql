@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(49);
+select plan(53);
 -- Rollback-only synthetic fixtures; no real push is sent.
 delete from public.daily_programs;
 delete from public.push_notification_devices;
@@ -114,6 +114,13 @@ select is((select count(*) from public.claim_due_daily_program_notifications()),
 select is((select count(*) from public.claim_due_daily_program_notifications()),2::bigint,'current-minute batches drain without mixing items');
 select is((select count(*) from public.claim_due_daily_program_notifications()),0::bigint,'repeated scheduler runs never send the same item again');
 select is((select count(*) from public.daily_program_items),4::bigint,'editing leaves one persistent record per visible subpoint');
+insert into public.daily_program_push_jobs(program_id, scheduled_at)
+  select id, now() from public.daily_programs;
+select is((select count(*) from public.claim_due_daily_program_notifications()),0::bigint,'historical day-wide jobs never become item notifications');
+select is((select count(*) from public.daily_program_push_jobs where item_id is null and started_at is null and cancelled_at is null),1::bigint,'historical job remains intact');
+select ok(exists(select 1 from pg_publication_tables where pubname='supabase_realtime' and schemaname='public' and tablename='daily_program_items'),'item changes are published');
+delete from public.daily_programs;
+select is((select count(*) from public.daily_program_items),0::bigint,'deleting a whole program safely cascades after item cancellation');
 set constraints all immediate;
 select * from finish();
 rollback;

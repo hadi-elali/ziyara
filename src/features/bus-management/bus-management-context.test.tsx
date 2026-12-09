@@ -26,9 +26,9 @@ import {
 } from '@/features/bus-management/bus-management-context';
 
 const session = { user: { id: 'bus-user' } } as Session;
-const mockAuthState: { isLoading: boolean; profile: { role: string }; session: Session | null } = {
+const mockAuthState: { isLoading: boolean; profile: { role: string; id: number }; session: Session | null } = {
   isLoading: false,
-  profile: { role: 'user' },
+  profile: { role: 'user', id: 7 },
   session,
 };
 
@@ -130,7 +130,7 @@ function context() {
 }
 
 async function flush() {
-  await new Promise<void>((resolve) => setTimeout(resolve, 0));
+  await new Promise<void>((resolve) => setTimeout(resolve, 12));
 }
 
 async function waitFor(condition: () => boolean) {
@@ -141,11 +141,11 @@ async function waitFor(condition: () => boolean) {
   throw new Error('Erwarteter Busmanagement-Zustand wurde nicht erreicht.');
 }
 
-async function renderLoadedProvider() {
+async function renderLoadedProvider(view: 'admin' | 'selection' | 'home' = 'selection') {
   queueSnapshot();
   await act(async () => {
     renderer = create(
-      <BusManagementProvider>
+      <BusManagementProvider view={view}>
         <Probe />
       </BusManagementProvider>,
     );
@@ -165,7 +165,7 @@ describe('BusManagementProvider', () => {
     jest.clearAllMocks();
     mockAuthState.isLoading = false;
     mockAuthState.session = session;
-    mockAuthState.profile = { role: 'user' };
+    mockAuthState.profile = { role: 'user', id: 7 };
     mockSupabase.auth.refreshSession.mockImplementation(() =>
       Promise.resolve({ data: { session }, error: null }),
     );
@@ -227,6 +227,54 @@ describe('BusManagementProvider', () => {
     expect(mockSupabase.from.mock.calls.map(([table]) => table)).toEqual(['trips', 'trip_buses', 'trip_participants']);
   });
 
+  it('lädt auf Home für einen Admin nur Fahrt und eigene Zuordnung', async () => {
+    mockAuthState.profile = { role: 'admin', id: 7 };
+    await renderLoadedProvider('home');
+    expect(mockSupabase.from.mock.calls.map(([table]) => table)).toEqual(['trips', 'trip_participants']);
+    expect(mockSupabase.rpc).not.toHaveBeenCalled();
+    expect(context().buses).toEqual([]);
+  });
+
+  it('behält den Buswahl-Einstieg beim Öffnen, Zurückgehen und einem fehlgeschlagenen Home-Abgleich', async () => {
+    await renderLoadedProvider('home');
+    const confirmedHome = { hasBusAssignment: true, isBusSelectionAvailable: true };
+    expect(context().home).toEqual(confirmedHome);
+
+    queueSnapshot();
+    await act(async () => {
+      renderer?.update(<BusManagementProvider view="selection"><Probe /></BusManagementProvider>);
+    });
+    expect(context().isLoading).toBe(true);
+    expect(context().home).toEqual(confirmedHome);
+    await waitFor(() => !context().isLoading);
+    expect(context().buses).toEqual([bus]);
+
+    let finishTripRead: (result: QueryResult<Trip[] | null>) => void = () => {};
+    enqueue('trips', new Promise<QueryResult<Trip[] | null>>((resolve) => {
+      finishTripRead = resolve;
+    }));
+    const readsBeforeBack = mockSupabase.from.mock.calls.length;
+    await act(async () => {
+      renderer?.update(<BusManagementProvider view="home"><Probe /></BusManagementProvider>);
+    });
+    expect(context().home).toEqual(confirmedHome);
+    expect(context().buses).toEqual([]);
+    await waitFor(() => mockSupabase.from.mock.calls.length > readsBeforeBack);
+    expect(context().home).toEqual(confirmedHome);
+
+    await act(async () => finishTripRead({
+      data: null,
+      error: new PostgrestError({ code: '', details: '', hint: '', message: 'Failed to fetch' }),
+    }));
+    expect(context().hasSyncError).toBe(true);
+    expect(context().home).toEqual(confirmedHome);
+    expect(context().buses).toEqual([]);
+
+    enqueue('trips', { data: [], error: null });
+    await act(async () => context().refresh());
+    expect(context().home).toEqual({ hasBusAssignment: false, isBusSelectionAvailable: false });
+  });
+
   it('behält den letzten Stand bei einem fehlgeschlagenen Hintergrundrefresh', async () => {
     await renderLoadedProvider();
     const error = new PostgrestError({
@@ -275,7 +323,11 @@ describe('BusManagementProvider', () => {
       await flush();
     });
 
-    expect(context()).toMatchObject({ activeTrip: null, participants: [] });
+    expect(context()).toMatchObject({
+      activeTrip: null,
+      home: { hasBusAssignment: false, isBusSelectionAvailable: false },
+      participants: [],
+    });
   });
 
   it('speichert die eigene Wahl ohne eine fremde Profil-ID zu übergeben', async () => {
@@ -324,15 +376,16 @@ describe('BusManagementProvider', () => {
   });
 
   it('lädt die vollständige Übersicht nur für Admins und entfernt sie beim Rollenwechsel', async () => {
-    mockAuthState.profile = { role: 'admin' };
+    mockAuthState.profile = { role: 'admin', id: 7 };
     enqueue('admin_trip_bus_roster', { data: [{ user_id: 'unassigned-user', display_name: 'Ohne Bus', participant_id: null, bus_id: null }], error: null });
-    await renderLoadedProvider();
+    await renderLoadedProvider('admin');
     expect(context().roster).toHaveLength(1);
     expect(mockSupabase.rpc).toHaveBeenCalledWith('admin_trip_bus_roster', { p_trip_id: activeTrip.id });
-    mockAuthState.profile = { role: 'user' };
+    mockAuthState.profile = { role: 'user', id: 7 };
     queueSnapshot();
     await act(async () => { renderer?.update(<BusManagementProvider><Probe /></BusManagementProvider>); });
     expect(context().roster).toEqual([]);
+    expect(context().home).toEqual({ hasBusAssignment: false, isBusSelectionAvailable: false });
     await waitFor(() => !context().isLoading);
     expect(context().roster).toEqual([]);
     expect(mockSupabase.rpc).toHaveBeenCalledTimes(1);

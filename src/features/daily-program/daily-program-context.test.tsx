@@ -38,11 +38,15 @@ const mockDailyProgramCacheState: {
 };
 
 jest.mock('@/features/daily-program/daily-program-cache', () => ({
-  useDailyProgramCache: () => [
-    mockDailyProgramCacheState.value,
-    mockDailyProgramCacheState.setValue,
-    mockDailyProgramCacheState.loaded,
-  ],
+  useDailyProgramCache: () => {
+    const { useState, useCallback } = jest.requireActual<typeof import('react')>('react');
+    const [cache, setCache] = useState(mockDailyProgramCacheState.value);
+    const save = useCallback((next: DailyProgramCache) => {
+      mockDailyProgramCacheState.setValue(next);
+      setCache(next);
+    }, []);
+    return [cache, save, true];
+  },
 }));
 
 type QueryResult = { data: DailyProgram[] | null; error: PostgrestError | null };
@@ -78,6 +82,8 @@ const actEnvironmentGlobal = globalThis as typeof globalThis & {
 };
 const originalActEnvironment = actEnvironmentGlobal.IS_REACT_ACT_ENVIRONMENT;
 
+let datesRead: string[];
+let joinListener: ((status: string) => void) | null;
 let appStateListener: ((state: string) => void) | null;
 let channelListener: (() => void) | null;
 let currentContext: ReturnType<typeof useDailyProgram> | null;
@@ -98,7 +104,7 @@ function getContext() {
 }
 
 async function flushAsyncWork() {
-  await new Promise<void>((resolve) => setTimeout(resolve, 0));
+  await new Promise<void>((resolve) => setTimeout(resolve, 20));
 }
 
 async function waitForReady() {
@@ -127,6 +133,8 @@ describe('DailyProgramProvider', () => {
   });
 
   beforeEach(() => {
+    datesRead = [];
+    joinListener = null;
     appStateListener = null;
     channelListener = null;
     currentContext = null;
@@ -150,12 +158,17 @@ describe('DailyProgramProvider', () => {
         }),
         subscribe: jest.fn(),
       };
-      channel.subscribe.mockReturnValue(channel);
+      channel.subscribe.mockImplementation((listener) => {
+        joinListener = listener as (status: string) => void;
+        joinListener('SUBSCRIBED');
+        return channel;
+      });
       return channel;
     });
     mockSupabase.from.mockImplementation(() => {
       const query = {
         abortSignal: jest.fn(),
+        gte: jest.fn(),
         order: jest.fn(),
         select: jest.fn(),
       };
@@ -164,6 +177,7 @@ describe('DailyProgramProvider', () => {
         if (!response) throw new Error('Für daily_programs fehlt eine Testantwort.');
         return response;
       });
+      query.gte.mockImplementation((_column, date) => { datesRead.push(String(date)); return query; });
       query.order.mockReturnValue(query);
       query.select.mockReturnValue(query);
       return query;
@@ -179,7 +193,7 @@ describe('DailyProgramProvider', () => {
     actEnvironmentGlobal.IS_REACT_ACT_ENVIRONMENT = originalActEnvironment;
   });
 
-  it('lädt Programme und aktualisiert sie über Realtime und App-Resume', async () => {
+  it('lädt Programme und aktualisiert sie über gebündelte Programm-Ereignisse und Rejoin', async () => {
     await renderProvider({ data: [savedProgram], error: null });
     expect(getContext()).toMatchObject({
       hasProgramSnapshot: true,
@@ -189,6 +203,7 @@ describe('DailyProgramProvider', () => {
       syncErrorKind: null,
     });
     expect(mockDailyProgramCacheState.setValue).toHaveBeenCalledWith({
+      includesHistory: false,
       programs: [savedProgram],
       userId: mockSession.user.id,
     });
@@ -196,16 +211,58 @@ describe('DailyProgramProvider', () => {
     queryResponses.push(Promise.resolve({ data: [], error: null }));
     await act(async () => {
       channelListener?.();
-      await flushAsyncWork();
+      channelListener?.();
+      await new Promise((resolve) => setTimeout(resolve, 130));
     });
     expect(getContext().programs).toEqual([]);
 
     queryResponses.push(Promise.resolve({ data: [savedProgram], error: null }));
     await act(async () => {
+      appStateListener?.('background');
+      joinListener?.('CHANNEL_ERROR');
       appStateListener?.('active');
-      await flushAsyncWork();
+      joinListener?.('SUBSCRIBED');
+      await new Promise((resolve) => setTimeout(resolve, 130));
     });
     expect(getContext().programs).toEqual([savedProgram]);
+    expect(mockSupabase.from).toHaveBeenCalledTimes(3);
+  });
+
+  it('lädt bei gesunder Verbindung erst beim lokalen Tageswechsel erneut', async () => {
+    jest.useFakeTimers();
+    try {
+      jest.setSystemTime(new Date(2026, 10, 30, 23, 56));
+      queryResponses.push(Promise.resolve({ data: [], error: null }), Promise.resolve({ data: [], error: null }));
+      await act(async () => {
+        renderer = create(<DailyProgramProvider><DailyProgramProbe /></DailyProgramProvider>);
+      });
+      await act(async () => { await jest.advanceTimersByTimeAsync(3 * 60_000); });
+      expect(datesRead).toEqual(['2026-11-30']);
+      await act(async () => { await jest.advanceTimersByTimeAsync(60_000); });
+      expect(datesRead).toEqual(['2026-11-30', '2026-12-01']);
+    } finally { jest.useRealTimers(); }
+  });
+
+  it('holt ein verlorenes Ereignis trotz verbundenem Kanal beim nächsten Cache-Abgleich nach', async () => {
+    jest.useFakeTimers();
+    try {
+      jest.setSystemTime(new Date(2026, 10, 30, 12));
+      queryResponses.push(
+        Promise.resolve({ data: [savedProgram], error: null }),
+        Promise.resolve({ data: [], error: null }),
+      );
+      await act(async () => {
+        renderer = create(<DailyProgramProvider><DailyProgramProbe /></DailyProgramProvider>);
+      });
+      await act(async () => { await jest.advanceTimersByTimeAsync(9 * 60_000); });
+      expect(getContext().programs).toEqual([savedProgram]);
+      expect(mockSupabase.from).toHaveBeenCalledTimes(1);
+
+      // The server changed without an event or a disconnect notification.
+      await act(async () => { await jest.advanceTimersByTimeAsync(3 * 60_000); });
+      expect(getContext().programs).toEqual([]);
+      expect(mockSupabase.from).toHaveBeenCalledTimes(2);
+    } finally { jest.useRealTimers(); }
   });
 
   it('behält Programme bei einem fehlgeschlagenen Hintergrundrefresh sichtbar', async () => {

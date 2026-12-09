@@ -3,6 +3,7 @@ import { parseLocalISODate } from '@/features/daily-program/daily-program-state'
 import { createPersistentState } from '@/features/storage/persistentState';
 
 export type DailyProgramCache = {
+  includesHistory?: boolean;
   programs: DailyProgram[];
   userId: string;
 };
@@ -36,13 +37,13 @@ function isDailyProgram(value: unknown): value is DailyProgram {
     parseLocalISODate(value.program_date) !== null &&
     typeof value.details === 'string' &&
     isNullableString(value.title) &&
-    isNullableFiniteNumber(value.published_by_profile_id) &&
+    (value.published_by_profile_id === undefined || isNullableFiniteNumber(value.published_by_profile_id)) &&
     isOptionalTimestamp(value.push_scheduled_at) &&
     isOptionalTimestamp(value.push_started_at) &&
     (value.items === undefined || (Array.isArray(value.items) &&
       value.items.every((item) => isDailyProgramItem(item) && item.program_id === value.id))) &&
-    typeof value.created_at === 'string' &&
-    typeof value.updated_at === 'string'
+    (value.created_at === undefined || typeof value.created_at === 'string') &&
+    (value.updated_at === undefined || typeof value.updated_at === 'string')
   );
 }
 
@@ -79,6 +80,7 @@ export function parseDailyProgramCache(
       push_started_at: program.push_started_at ?? null,
       items: program.items ?? [],
     })),
+    ...(typeof value.includesHistory === 'boolean' ? { includesHistory: value.includesHistory } : {}),
     userId,
   };
 }

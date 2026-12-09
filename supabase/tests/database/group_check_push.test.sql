@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(29);
+select plan(30);
 
 insert into auth.users(id,email,raw_user_meta_data)
 select ('85000000-0000-0000-0000-' || lpad(n::text,12,'0'))::uuid,
@@ -33,6 +33,11 @@ insert into public.push_notification_devices(profile_id,expo_push_token,platform
 select id,'ExpoPushToken[checkpushlater12345678]','android' from public.profiles where user_id='85000000-0000-0000-0000-000000000004';
 select is((select count(*) from public.group_check_push_attempts where check_id=current_setting('test.check')::bigint),5::bigint,'later registration does not backfill a check');
 set local role service_role;
+select results_eq(
+  $$select role from public.profiles where user_id = '85000000-0000-0000-0000-000000000001'$$,
+  $$values ('admin'::public.app_role)$$,
+  'service role can verify the current actor through the Edge Function lookup'
+);
 select throws_ok($$select * from public.claim_group_check_notifications(current_setting('test.check')::bigint,'85000000-0000-0000-0000-000000000003')$$,'42501','Admin access required.','scholars cannot dispatch');
 select throws_ok($$select * from public.claim_group_check_notifications(99999999,'85000000-0000-0000-0000-000000000001')$$,'P0002','Group check not found.','unknown check is rejected');
 create temporary table check_claims as select * from public.claim_group_check_notifications(current_setting('test.check')::bigint,'85000000-0000-0000-0000-000000000001');

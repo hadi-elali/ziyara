@@ -3,7 +3,7 @@ import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { Alert, TextInput } from 'react-native';
 
 import { AdminContentImportPanel } from './AdminContentImportPanel';
-import { newReaderDraft, saveReaderDraft, type ReaderDraft } from './reader-content-admin';
+import { deleteReaderDraft, newReaderDraft, saveReaderDraft, type ReaderDraft } from './reader-content-admin';
 import { Button } from '@/components/ui/button';
 import type { Place } from '@/domain/types';
 import { mapShrinePlace } from '@/features/places/shrine-data';
@@ -18,10 +18,12 @@ let mockAdditionalPlaces: Place[] = [];
 const mockList = jest.fn<() => Promise<unknown[]>>();
 const mockRead = jest.fn<(id: string) => Promise<ReaderDraft>>();
 const mockSave = jest.fn<typeof saveReaderDraft>();
+const mockDelete = jest.fn<typeof deleteReaderDraft>();
 jest.mock('./reader-content-admin', () => ({
   ...jest.requireActual<typeof import('./reader-content-admin')>('./reader-content-admin'),
   listReaderDrafts: () => mockList(), readReaderDraft: (id: string) => mockRead(id),
   saveReaderDraft: (...args: Parameters<typeof saveReaderDraft>) => mockSave(...args),
+  deleteReaderDraft: (...args: Parameters<typeof deleteReaderDraft>) => mockDelete(...args),
 }));
 jest.mock('@/features/auth/supabase', () => ({ supabase: {} }));
 jest.mock('@/features/places/place-catalog', () => ({ usePlaceCatalog: () => ({
@@ -34,7 +36,9 @@ jest.mock('expo-router', () => ({ useNavigation: () => ({ dispatch: jest.fn() })
 jest.mock('expo-router/react-navigation', () => ({ usePreventRemove: jest.fn() }));
 jest.mock('@/features/auth/auth-context', () => ({ useAuth: () => ({ profile: { role: 'admin' } }) }));
 jest.mock('react-native-enriched-markdown', () => jest.requireActual('react-native-enriched-markdown/jest'));
-jest.mock('@/features/i18n/i18n', () => ({ useI18n: () => ({ language: 'de', isRTL: false, t: (key: string) => key }) }));
+jest.mock('@/features/i18n/i18n', () => ({ useI18n: () => ({ language: 'de', isRTL: false,
+  t: (key: string, params?: { number?: number }) => key === 'contentImport.editBlockNumber' ? `${key}.${params?.number}` : key,
+}) }));
 jest.mock('@/hooks/use-theme', () => ({ useTheme: () => ({ text: '#111', textSecondary: '#555', surface: '#fff', border: '#777', accent: '#176', accentSoft: '#dfd' }) }));
 jest.mock('@/constants/theme', () => ({ Fonts: { serif: 'serif' }, Spacing: { half: 2, one: 4, two: 8, three: 16, four: 24, five: 32, six: 40 } }));
 jest.mock('@/components/ui/screen', () => ({ Screen: ({ children }: { children: React.ReactNode }) => children }));
@@ -50,6 +54,8 @@ beforeAll(() => { actGlobal.IS_REACT_ACT_ENVIRONMENT = true; });
 beforeEach(() => {
   mockAdditionalPlaces = [];
   jest.clearAllMocks(); mockList.mockResolvedValue([]);
+  mockRead.mockReset();
+  mockDelete.mockReset().mockResolvedValue(undefined);
   mockSave.mockReset().mockImplementation(async (draft, publish) => ({ id: draft.id, title: draft.title, slug: draft.slug,
     is_published: publish, updated_at: '2026-11-13T12:00:00Z' } as Awaited<ReturnType<typeof saveReaderDraft>>));
   alertSpy = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
@@ -199,6 +205,122 @@ it.each([
     .some((node) => node.props.children === 'contentImport.validation.previewMissing')).toBe(true);
 });
 
+it('opens a published Dua directly, edits and removes sections, and publishes the remaining passages', async () => {
+  const draft: ReaderDraft = {
+    ...newReaderDraft(), id: 'existing-dua', slug: 'existing-dua', title: 'Synthetic Dua', contentType: 'dua',
+    placeIds: ['place-imam-hussain'], sourceTitle: 'Synthetic source', rawText: 'Private original',
+    parsedRaw: 'Private original', updatedAt: '2026-11-12T12:00:00Z', wasPublished: true,
+    paragraphs: Array.from({ length: 12 }, (_, index) => ({
+      arabic: '', transliteration: '', translation_de: `Beispiel ${index + 1}`,
+    })),
+  };
+  mockRead.mockResolvedValue(draft);
+  await act(async () => { renderer = create(<AdminContentImportPanel contentId={draft.id} />); });
+  expect(mockRead).toHaveBeenCalledWith(draft.id);
+  expect(mockList).not.toHaveBeenCalled();
+  expect(button('contentImport.publishChanges').props.disabled).toBe(true);
+  await tap('contentImport.next');
+  expect(button('contentImport.editBlockNumber.11')).toBeDefined();
+  await tap('contentImport.previous');
+  expect(button('contentImport.editBlockNumber.1')).toBeDefined();
+  expect(button('contentImport.editBlockNumber.11')).toBeUndefined();
+  await tap('contentImport.next');
+  await tap('contentImport.remove');
+  expect(button('contentImport.previous').props.disabled).toBe(false);
+  await tap('contentImport.editBlockNumber.11');
+  expect(button('contentImport.editBlockNumber.1')).toBeUndefined();
+  expect(button('contentImport.nextBlock').props.disabled).toBe(true);
+  await input('contentImport.de', 'Überarbeitetes Beispiel');
+  await tap('contentImport.publishChanges');
+  const paragraphs = [...draft.paragraphs.slice(0, 10), { ...draft.paragraphs[11], translation_de: 'Überarbeitetes Beispiel' }];
+  expect(mockSave).toHaveBeenCalledWith({ ...draft, paragraphs }, true);
+  expect(mockRefreshCatalog).toHaveBeenCalledTimes(1);
+  expect(button('contentImport.publishChanges').props.disabled).toBe(true);
+
+  await tap('contentImport.previousBlock');
+  await tap('contentImport.nextBlock');
+  expect(renderer.root.findAllByType(TextInput).find((node) => node.props.accessibilityLabel === 'contentImport.de')?.props.value)
+    .toBe('Überarbeitetes Beispiel');
+  await input('contentImport.de', 'Zweite Überarbeitung');
+  await tap('contentImport.publishChanges');
+  expect(mockSave.mock.calls[1][0].updatedAt).toBe('2026-11-13T12:00:00Z');
+});
+
+it('opens a specific section and keeps edits while navigating across page boundaries', async () => {
+  const draft: ReaderDraft = {
+    ...newReaderDraft(), title: 'Synthetic reader', placeIds: ['place-imam-hussain'],
+    updatedAt: '2026-11-12T12:00:00Z', wasPublished: true,
+    paragraphs: Array.from({ length: 11 }, (_, index) => ({
+      arabic: '', transliteration: '', translation_de: `Beispiel ${index + 1}`,
+    })),
+  };
+  mockRead.mockResolvedValue(draft);
+  await act(async () => { renderer = create(<AdminContentImportPanel contentId={draft.id} initialBlock={10} />); });
+  const germanField = () => renderer.root.findAllByType(TextInput).find((node) => node.props.accessibilityLabel === 'contentImport.de')!;
+  expect(germanField().props.value).toBe('Beispiel 11');
+  expect(button('contentImport.previous')).toBeUndefined();
+  await input('contentImport.de', 'Späterer Abschnitt');
+  await tap('contentImport.previousBlock');
+  expect(germanField().props.value).toBe('Beispiel 10');
+  await input('contentImport.de', 'Früherer Abschnitt');
+  await tap('contentImport.nextBlock');
+  expect(germanField().props.value).toBe('Späterer Abschnitt');
+  await tap('contentImport.publishChanges');
+  expect(mockSave).toHaveBeenCalledWith({ ...draft, paragraphs: [
+    ...draft.paragraphs.slice(0, 9),
+    { ...draft.paragraphs[9], translation_de: 'Früherer Abschnitt' },
+    { ...draft.paragraphs[10], translation_de: 'Späterer Abschnitt' },
+  ] }, true);
+  await tap('contentImport.backToBlocks');
+  expect(button('contentImport.editBlockNumber.11')).toBeDefined();
+});
+
+it('requires confirmation and keeps a text available after a failed delete', async () => {
+  const row = { id: 'existing-reader', title: 'Synthetic reader', is_published: true, updated_at: '2026-11-12T12:00:00Z' };
+  mockList.mockResolvedValue([row]);
+  mockDelete.mockRejectedValueOnce({ code: '40001' });
+  await act(async () => { renderer = create(<AdminContentImportPanel />); });
+  await tap('contentImport.delete');
+  const confirm = async () => act(async () => {
+    jest.mocked(Alert.alert).mock.calls.at(-1)?.[2]?.find((action) => action.style === 'destructive')?.onPress?.();
+  });
+  expect(mockDelete).not.toHaveBeenCalled();
+  await confirm();
+  expect(button('contentImport.delete')).toBeDefined();
+  expect(mockRefreshCatalog).not.toHaveBeenCalled();
+  expect(renderer.root.findAllByProps({ accessibilityRole: 'alert' })
+    .some((node) => node.props.children === 'contentImport.deleteChanged')).toBe(true);
+  await tap('contentImport.delete');
+  await confirm();
+  expect(mockDelete).toHaveBeenLastCalledWith(row.id, row.updated_at);
+  expect(mockRefreshCatalog).toHaveBeenCalledTimes(1);
+  expect(button('contentImport.delete')).toBeUndefined();
+});
+
+it('retries the selected text after a load error and preserves its current draft status', async () => {
+  const draft: ReaderDraft = {
+    ...newReaderDraft(), id: 'existing-draft', title: 'Synthetic draft', placeIds: ['place-imam-hussain'],
+    paragraphs: [{ arabic: '', transliteration: '', translation_de: 'Beispiel' }],
+    updatedAt: '2026-11-12T12:00:00Z',
+  };
+  mockRead.mockRejectedValueOnce(new Error('Synthetic load failure')).mockResolvedValueOnce(draft);
+  await act(async () => { renderer = create(<AdminContentImportPanel contentId={draft.id} />); });
+  expect(button('contentImport.new')).toBeUndefined();
+  await tap('admin.retry');
+  expect(mockRead.mock.calls).toEqual([[draft.id], [draft.id]]);
+  await tap('contentImport.editBlockNumber.1');
+  await input('contentImport.de', 'Bearbeitet');
+  await tap('contentImport.saveDraft');
+  expect(mockSave).toHaveBeenCalledWith(expect.objectContaining({ id: draft.id }), false);
+  expect(mockRefreshCatalog).not.toHaveBeenCalled();
+
+  await tap('contentImport.remove');
+  await tap('contentImport.saveDraft');
+  expect(mockSave).toHaveBeenCalledTimes(1);
+  expect(renderer.root.findAllByProps({ accessibilityRole: 'alert' })
+    .some((node) => node.props.children === 'contentImport.validation.sectionsRequired')).toBe(true);
+});
+
 it('preserves a title with parentheses and a period and clears a corrected title error', async () => {
   await startNew();
   await input('contentImport.name', '.');
@@ -331,7 +453,7 @@ it('preserves hidden source metadata and legacy originals while editing German i
   await act(async () => { renderer = create(<AdminContentImportPanel />); });
   await tap('contentImport.edit');
   expect(renderer.root.findAllByType(TextInput).find((node) => node.props.accessibilityLabel === 'contentImport.raw')!.props.value).toBe('Original preserved');
-  await tap('contentImport.edit');
+  await tap('contentImport.editBlockNumber.1');
   expect(renderer.root.findAllByType(TextInput).find((node) => node.props.accessibilityLabel === 'contentImport.en')!.props.value).toBe('Saved English note');
   await input('contentImport.de', 'Edited German note');
   mockSave.mockImplementation(async (entry) => ({ id: entry.id, title: entry.title, slug: entry.slug,

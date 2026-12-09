@@ -1,12 +1,22 @@
 # Ortsbilder – Bildnachweise und Rechteprüfung
 
+## Sharifa bint al-Hasan (9. Dezember 2026)
+
+Die vom Nutzer ausgewählte Innenaufnahme des Schreins in Hilla ist unverändert als Titel- und Galeriebild eingebunden (`assets/images/places/sharifa-bint-al-hasan-duas.jpg`, 720 × 540 Pixel). Duas.org stellt dieselbe Aufnahme bereit. Urheber und Freigabe zur App-Verteilung sind ungeklärt. [Duas.org-Bilddatei](https://www.duas.org/lsharifa.jpg)
+
+## Al-Mukhayyam (9. Dezember 2026)
+
+Das Gemälde der Schlacht von Karbala mit dem Zeltlager von Imam Hussain erscheint auf der Ortskarte und in der Galerie. Die Originaldatei ist unverändert offline eingebunden (`assets/images/places/al-mukhayyam-battle-of-karbala.jpg`, 1024 × 523 Pixel). [WikiShia-Dateiseite](https://en.wikishia.net/view/File:Battle_of_Karbala.jpg)
+
+WikiShia kennzeichnet die Bildrechte als ungeklärt. Wikimedia Commons führt die bytegleiche Datei (SHA-1 `3b7e2b6e88c3ad6e7bf79eb696f18ab00abeca67`) als gemeinfrei und nennt einen unbekannten Urheber. Die Angabe „680 AD“ datiert die dargestellte Schlacht. Das Entstehungsjahr des Gemäldes und die Freigabe zur App-Verteilung bleiben offen. [WikiShia-Dateiseite](https://en.wikishia.net/view/File:Battle_of_Karbala.jpg) · [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Battle_of_Karbala_(Without_written_version).jpg)
+
 ## Frei lizenzierte Ersatzfotos vom 26. November 2026
 
 Die zehn unten aufgeführten Fotos ersetzen die ungeklärten Bilder für Imam Hussain, Abbas, Bayn al-Haramayn, Hur, Wadi al-Salam, Kufa, Sahlah und Askariyyayn sowie die bisher gesondert zu behandelnden Bilder für Imam Ali und Kadhimayn. Die neuen Original-/Vorschaudateien stammen von Wikimedia Commons. Ihre Lizenz und der sichtbare Bildinhalt wurden vor der Zuordnung geprüft.
 
 **Für diese zehn Fotos ist keine individuelle Freigabe erforderlich, solange die jeweilige freie Lizenz eingehalten wird.** Drei Fotos stehen unter CC0 1.0, die übrigen unter CC BY oder CC BY-SA. Quellen, Fotografen, gegebenenfalls die vorgegebene Agentur-Nennung und genaue Lizenzlinks werden in der App angezeigt. Metadaten und Download-Adressen stehen zusätzlich in `assets/images/places/licensed/sources.json`.
 
-Für **Sharifa bint al-Hasan und Al-Mukhayyam** ergaben die Suche nach englischen, arabischen und persischen Namensvarianten sowie die ergänzende ortsbezogene Commons-Suche kein ausreichend belegtes, passendes frei lizenziertes Foto. Die bisherigen ungeklärten Fotos sind aus der App-Zuordnung entfernt; beide Orte bleiben über ihre beschrifteten Textkarten erreichbar. Sie werden nicht durch ein Foto eines anderen Schreins ersetzt.
+Für **Sharifa bint al-Hasan und Al-Mukhayyam** ergaben die Suche nach englischen, arabischen und persischen Namensvarianten sowie die ergänzende ortsbezogene Commons-Suche kein ausreichend belegtes, passendes frei lizenziertes Foto. Beide Orte nutzten nach dem Entfernen der bisherigen Fotos beschriftete Textkarten.
 
 Im Laufzeitkatalog sind damit **19 frei lizenzierte Ortsfotos** für 21 Orte eingebunden: acht bisherige zusätzliche Commons-Fotos, Maytham und zehn Ersatzfotos. Die Rohdateien früherer Bilder im Repository sind ohne Import nicht Bestandteil des App-Exports. Administrativ gesetzte externe Bildlinks sind von dieser festen Asset-Auswahl weiterhin getrennt zu prüfen.
 
@@ -115,7 +125,7 @@ Innenansicht des Schreins von Sharifa bint al-Hasan in Hilla. Dem administrativ 
 - Keine freie Lizenz oder gesonderte Nutzungserlaubnis auf der Quellseite belegt; Rechteprüfung bleibt offen. Keine CC-Lizenz behauptet.
 - Unveränderte Bilddatei; Ausschnitt ausschließlich durch die Bilddarstellung der App.
 
-Beide Fotos werden lokal gebündelt und stehen nach dem Laden der Schrein-Metadaten auch offline auf den beschrifteten Ortskarten sowie in Galerie und Vollbildansicht der Ortsseiten zur Verfügung. Ein später administrativ gesetzter Bildlink hat weiterhin Vorrang.
+Beide Fotos wurden damals lokal gebündelt und standen nach dem Laden der Schrein-Metadaten auch offline auf den Ortskarten und in der Galerie zur Verfügung. Administrativ gesetzte Bildlinks haben weiterhin Vorrang.
 
 ## tall-al-zaynabiyya
 

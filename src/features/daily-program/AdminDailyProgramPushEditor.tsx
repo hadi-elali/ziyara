@@ -78,7 +78,7 @@ export function AdminDailyProgramPushEditor({ onClose, item }: {
       const storedFields = stored ? localDateTimeFields(new Date(stored)) : fields;
       setSelection({ ...storedFields, following: stored === null });
       setIsSaved(true);
-      await refresh();
+      await refresh(true);
     } catch (cause) {
       setError(getOriginalErrorMessage(cause));
     } finally {

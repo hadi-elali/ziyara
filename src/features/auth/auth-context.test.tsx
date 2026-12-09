@@ -738,6 +738,30 @@ describe('AuthProvider profile synchronization', () => {
     });
   });
 
+  it('teilt parallele Profilprüfungen und übernimmt nach einem Änderungssignal die neue Rolle', async () => {
+    const initial = createProfile('user-a', { role: 'admin' });
+    const updated = createProfile('user-a', { role: 'user' });
+    const slow = createDeferred<ProfileQueryResponse>();
+    await renderAuthProvider();
+    await loadInitialProfile(initial);
+    const previous = mockVerifySessionUser.mock.calls.length;
+    profileResponses.push(slow.promise, Promise.resolve({ data: updated, error: null }));
+    await act(async () => {
+      void getAuthValue().refreshProfile();
+      emitAppResume();
+      await flushAsyncWork();
+    });
+    expect(mockVerifySessionUser).toHaveBeenCalledTimes(previous + 1);
+    await act(async () => {
+      profileChangeCallback?.();
+      profileChangeCallback?.();
+      slow.resolve({ data: initial, error: null });
+      await flushAsyncWork();
+    });
+    expect(mockVerifySessionUser).toHaveBeenCalledTimes(previous + 2);
+    expect(getAuthValue().isAdmin).toBe(false);
+  });
+
   it('übernimmt einen erfolgreichen Profilrefresh ohne blockierendes Laden', async () => {
     const profile = createProfile('user-a');
     const refreshedProfile = createProfile('user-a', { display_name: 'Aktualisiertes Profil' });

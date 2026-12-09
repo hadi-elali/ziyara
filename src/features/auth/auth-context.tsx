@@ -14,6 +14,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useEffectEvent,
   useMemo,
   useRef,
   useState,
@@ -27,6 +28,7 @@ import {
   passwordRecoveryRedirectUrl,
 } from '@/features/auth/password-recovery-link';
 import { readPersistedSession, supabase, verifySessionUser } from '@/features/auth/supabase';
+import { useCoalescedRead } from '@/features/network/coalesced-read';
 import { withSupabaseReadTimeout } from '@/features/network/supabase-read';
 
 type AuthResult = {
@@ -68,7 +70,7 @@ type AuthContextValue = {
   profileRefreshError: Error | null;
   passwordRecoveryError: Error | null;
   passwordRecoveryStatus: PasswordRecoveryStatus;
-  refreshProfile: () => Promise<void>;
+  refreshProfile: (afterChange?: boolean) => Promise<void>;
   requestPasswordReset: (email: string) => Promise<AuthResult>;
   session: Session | null;
   signIn: (email: string, password: string) => Promise<AuthResult>;
@@ -414,7 +416,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
     };
   }, [handlePasswordRecoveryUrl]);
 
-  const refreshProfile = useCallback(async () => {
+  const loadProfile = useCallback(async () => {
     const currentSession = sessionRef.current;
     const userId = currentSession?.user.id;
     const requestSequence = ++profileRequestSequence.current;
@@ -520,6 +522,16 @@ export function AuthProvider({ children }: PropsWithChildren) {
     }
   }, [discardRejectedSession, updateProfileSyncState]);
 
+  const token = session?.access_token;
+  const profileReads = useCoalescedRead(useCallback(async () => {
+    if (sessionRef.current?.access_token === token) await loadProfile();
+  }, [loadProfile, token]));
+  const refreshProfile = useCallback((afterChange = false) => {
+    if (sessionRef.current?.access_token !== token) return Promise.resolve();
+    if (afterChange) profileRequestSequence.current += 1;
+    return profileReads.refresh(afterChange);
+  }, [profileReads, token]);
+
   useEffect(() => {
     if (!session?.user.id || isSessionLoading) {
       return;
@@ -529,9 +541,14 @@ export function AuthProvider({ children }: PropsWithChildren) {
 
     return () => {
       clearTimeout(profileLoadTimeout);
+      profileReads.reset();
       profileRequestSequence.current += 1;
     };
-  }, [isSessionLoading, refreshProfile, session?.access_token, session?.user.id]);
+  }, [isSessionLoading, profileReads, refreshProfile, session?.user.id]);
+
+  const refreshFromSubscription = useEffectEvent((userId: string, afterChange = false) => {
+    if (sessionUserIdRef.current === userId) void refreshProfile(afterChange);
+  });
 
   useEffect(() => {
     const userId = session?.user.id;
@@ -540,6 +557,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
       return;
     }
 
+    let needsRejoin = false;
     const channel = supabase
       .channel(`own-profile:${userId}`)
       .on(
@@ -550,7 +568,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
           schema: 'public',
           table: 'profiles',
         },
-        () => void refreshProfile(),
+        () => refreshFromSubscription(userId, true),
       )
       .on(
         'postgres_changes',
@@ -559,21 +577,24 @@ export function AuthProvider({ children }: PropsWithChildren) {
           // DELETE events cannot use a Realtime filter; only the primary key
           // is available under RLS with the default replica identity.
           if (payload.old.id === profileSyncStateRef.current.profile?.id) {
-            void refreshProfile();
+            refreshFromSubscription(userId, true);
           }
         },
       )
-      .subscribe();
+      .subscribe((status) => {
+        if (status === 'SUBSCRIBED' && needsRejoin) refreshFromSubscription(userId, true);
+        needsRejoin = true;
+      });
     const appStateSubscription = AppState.addEventListener('change', (state) => {
       if (state === 'active') {
-        void refreshProfile();
+        refreshFromSubscription(userId);
       }
     });
     const refreshWhenVisible = () => {
       if (Platform.OS === 'web'
         ? typeof document === 'undefined' || document.visibilityState === 'visible'
         : AppState.currentState === 'active') {
-        void refreshProfile();
+        refreshFromSubscription(userId);
       }
     };
     const refreshInterval = setInterval(refreshWhenVisible, 30_000);
@@ -594,7 +615,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
       }
       void supabase.removeChannel(channel);
     };
-  }, [refreshProfile, session?.user.id]);
+  }, [session?.user.id]);
 
   const signIn = useCallback(async (email: string, password: string) => {
     await pendingSessionCleanup.current?.catch(() => undefined);

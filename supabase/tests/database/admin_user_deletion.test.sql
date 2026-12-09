@@ -57,10 +57,15 @@ select throws_ok($$select public.admin_delete_user('a2000000-0000-0000-0000-0000
 reset role;
 
 -- All staff roles are denied, as is an ordinary account.
-select set_config('request.jwt.claim.sub', user_id::text, true),
-  throws_ok($$select public.admin_delete_user('a2000000-0000-0000-0000-000000000003')$$,
-    '42501', 'Admin access required.', 'non-admin role cannot delete another account')
-from public.profiles where user_id::text like 'a2000000-%' and role <> 'admin';
+select format($test$
+  select set_config('request.jwt.claim.sub', %L, true);
+  set local role authenticated;
+  select throws_ok($$select public.admin_delete_user('a2000000-0000-0000-0000-000000000003')$$,
+    '42501', 'Admin access required.', 'non-admin role cannot delete another account');
+  reset role;
+$test$, user_id)
+from public.profiles where user_id::text like 'a2000000-%' and role <> 'admin'
+\gexec
 
 select set_config('request.jwt.claim.sub', 'a2000000-0000-0000-0000-000000000001', true);
 set local role authenticated;

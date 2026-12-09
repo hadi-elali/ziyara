@@ -11,6 +11,7 @@ import type { Place } from "@/domain/types";
 import { useI18n } from "@/features/i18n/i18n";
 import { localizeCityName, localizePlaces } from "@/features/i18n/localizedData";
 import { singleRouteParam } from "@/features/navigation/routes";
+import { CityBiographies } from "@/features/places/CityBiographies";
 import { CityLocationMap } from "@/features/places/CityLocationMap";
 import { PlaceImageCard } from "@/features/places/PlaceImageCard";
 
@@ -73,6 +74,8 @@ export default function CityScreen() {
           </ThemedText>
         </View>
       </View>
+
+      {city ? <CityBiographies city={city} /> : null}
 
       <Section
         title={t(places.length === 1 ? "city.placeCount.one" : "city.placeCount.many", {

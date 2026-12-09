@@ -1,4 +1,5 @@
 import { afterEach, beforeAll, beforeEach, expect, it, jest } from '@jest/globals';
+import { router } from 'expo-router';
 import { AppState, FlatList, Text } from 'react-native';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 
@@ -12,6 +13,7 @@ import * as readerFormat from './religious-content-format';
 import { FormattedReaderText } from './FormattedReaderText';
 
 let mockContent: ReligiousContent;
+let mockIsAdmin: boolean;
 let mockPreferences: ReaderPreferences;
 let mockPositions: Record<string, number>;
 const mockSavePosition = jest.fn<(slug: string, offset: number) => void>();
@@ -20,6 +22,7 @@ const mockSetTranslationLanguage = jest.fn<(language: ReaderPreferences['transla
 jest.mock('expo-clipboard', () => ({ setStringAsync: (text: string) => mockCopy(text) }));
 jest.mock('expo-router', () => ({ Stack: { Screen: () => null }, router: { push: jest.fn() },
   useLocalSearchParams: () => ({ slug: 'reader-test' }) }));
+jest.mock('@/features/auth/auth-context', () => ({ useAuth: () => ({ isAdmin: mockIsAdmin }) }));
 jest.mock('./religious-content-source', () => ({ useReligiousContent: () => ({ content: mockContent,
   isLoading: false, errorKind: null, errorMessage: null, refresh: jest.fn() }) }));
 jest.mock('@/features/storage/useBookmarks', () => ({ useBookmarks: () => ({ isBookmarked: () => false, toggleBookmark: jest.fn() }) }));
@@ -30,7 +33,9 @@ jest.mock('@/features/storage/useReaderPreferences', () => ({
   ...jest.requireActual<typeof import('@/features/storage/useReaderPreferences')>('@/features/storage/useReaderPreferences'),
   useReaderPreferences: () => ({ preferences: mockPreferences, setTranslationLanguage: mockSetTranslationLanguage }),
 }));
-jest.mock('@/features/i18n/i18n', () => ({ useI18n: () => ({ language: 'en', t: (key: string) => key }) }));
+jest.mock('@/features/i18n/i18n', () => ({ useI18n: () => ({ language: 'en',
+  t: (key: string, params?: { number: number }) => key === 'contentImport.editBlockNumber' ? `${key}.${params?.number}` : key,
+}) }));
 jest.mock('@/features/i18n/localizedData', () => ({ localizeReligiousContent: (content: ReligiousContent) => content,
   localizeSourceReferences: () => [] }));
 jest.mock('@/hooks/use-theme', () => ({ useTheme: () => ({ background: '#eee', surface: '#fff', text: '#111',
@@ -65,6 +70,7 @@ beforeEach(() => {
     mockPreferences = { ...mockPreferences, translationLanguage };
   });
   mockPositions = {};
+  mockIsAdmin = false;
   mockPreferences = { ...defaultReaderPreferences, translationLanguage: 'en' };
   mockContent = { id: 'reader-test', slug: 'reader-test', title: 'Synthetic reader', type: 'instruction',
     notes: '', sources: [], sourceReferences: ['synthetic'], language: 'English', version: '1', verificationStatus: 'needs_review',
@@ -83,6 +89,42 @@ it('opens a thousand-paragraph document with only the first window of cards rend
   expect(texts()).toContain('English 0');
   expect(texts()).not.toContain('English 999');
   expect(texts().filter((text) => typeof text === 'string' && /^English \d+$/.test(text))).toHaveLength(6);
+});
+
+it('opens the current imported text in the admin editor using the document ID', async () => {
+  mockIsAdmin = true;
+  mockContent = { ...mockContent, id: 'imported-dua-id', type: 'dua', isImported: true };
+  await act(async () => { renderer = create(<ReaderScreen />); });
+  await act(async () => button('contentImport.editText').props.onPress());
+  expect(router.push).toHaveBeenCalledWith({
+    pathname: '/admin/[section]', params: { section: 'content', contentId: 'imported-dua-id' },
+  });
+});
+
+it('opens the original section number even when reader settings hide an earlier section', async () => {
+  mockIsAdmin = true;
+  mockPreferences = { ...mockPreferences, showArabic: false, showTransliteration: false };
+  mockContent = { ...mockContent, isImported: true, paragraphs: [
+    { arabic: 'نص تجريبي', transliteration: '', translation_de: '' },
+    mockContent.paragraphs[0],
+  ] };
+  await act(async () => { renderer = create(<ReaderScreen />); });
+  expect(button('contentImport.editBlockNumber.1')).toBeUndefined();
+  await act(async () => button('contentImport.editBlockNumber.2').props.onPress());
+  expect(router.push).toHaveBeenCalledWith({
+    pathname: '/admin/[section]', params: { section: 'content', contentId: mockContent.id, block: '2' },
+  });
+});
+
+it.each([
+  { isAdmin: false, isImported: true },
+  { isAdmin: true, isImported: false },
+])('hides the edit action for admin=$isAdmin and imported=$isImported', async ({ isAdmin, isImported }) => {
+  mockIsAdmin = isAdmin;
+  mockContent = { ...mockContent, isImported };
+  await act(async () => { renderer = create(<ReaderScreen />); });
+  expect(button('contentImport.editText')).toBeUndefined();
+  expect(button('contentImport.editBlockNumber.1')).toBeUndefined();
 });
 
 it('formats the full document only when copying, including paragraphs outside the visible window', async () => {

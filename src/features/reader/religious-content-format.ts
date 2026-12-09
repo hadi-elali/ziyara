@@ -26,8 +26,13 @@ export function visibleTranslations(paragraph: TextParagraph, preferences: Reade
 }
 
 export function visibleReaderParagraphs(paragraphs: TextParagraph[], preferences: ReaderPreferences) {
-  return paragraphs.filter((p) => (preferences.showArabic && p.arabic.trim())
-    || (preferences.showTransliteration && p.transliteration.trim()) || visibleTranslations(p, preferences).length);
+  return paragraphs.filter((paragraph) => isReaderParagraphVisible(paragraph, preferences));
+}
+
+export function isReaderParagraphVisible(paragraph: TextParagraph, preferences: ReaderPreferences) {
+  return (preferences.showArabic && Boolean(paragraph.arabic.trim()))
+    || (preferences.showTransliteration && Boolean(paragraph.transliteration.trim()))
+    || visibleTranslations(paragraph, preferences).length > 0;
 }
 
 export function formatVisibleParagraphs(

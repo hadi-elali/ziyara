@@ -48,4 +48,23 @@ describe('Schrein-Eingaben und Katalog', () => {
     }
     expect(place.images[0].source.url).toBe(row.source_url);
   });
+
+  it('uses the bundled Sharifa photo and translates its caption while respecting an admin image URL', () => {
+    const id = 'custom-sharifa-bint-al-hasan-hilla';
+    const sharifa = { ...row, id, slug: `schrein-${id}` };
+    const place = mapShrinePlace({ ...sharifa, image_url: '' });
+
+    expect(place.images).toEqual([
+      expect.objectContaining({
+        asset: expect.anything(),
+        source: { title: 'Duas.org', url: 'https://www.duas.org/lsharifa.jpg' },
+      }),
+    ]);
+    expect(localizePlace(place, 'en').images[0].description).toContain('Interior');
+    expect(localizePlace(place, 'ar').images[0].description).toContain('شريفة بنت الحسن');
+    expect(localizePlace(place, 'en').longDescription).toBe(row.description);
+
+    const overridden = localizePlace(mapShrinePlace(sharifa), 'en');
+    expect(overridden.images[0]).toMatchObject({ uri: row.image_url, description: row.name });
+  });
 });

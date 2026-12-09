@@ -49,13 +49,15 @@ select is((select count(*) from public.claim_admin_push_notifications(current_se
 select is((select count(*) from public.claim_admin_push_notifications(current_setting('test.audience_brother')::bigint,'85000000-0000-0000-0000-000000000001')),2::bigint,'brother audience includes only both devices of the brother');
 select is((select count(*) from public.claim_admin_push_notifications(current_setting('test.audience_sister')::bigint,'85000000-0000-0000-0000-000000000001')),2::bigint,'sister audience includes the matching admin and normal account');
 select is((select count(*) from public.claim_admin_push_notifications(current_setting('test.audience_legacy')::bigint,'85000000-0000-0000-0000-000000000001')),5::bigint,'legacy requests still dispatch to everyone');
+reset role;
 select is((select count(*) from public.admin_push_notification_attempts a join public.profiles p on p.id=a.recipient_profile_id where a.message_id=current_setting('test.audience_brother')::bigint and p.member_type is distinct from 'brother'::public.member_type),0::bigint,'no sister or unassigned account leaks into brother snapshot');
 select is((select count(*) from public.admin_push_notification_attempts a join public.profiles p on p.id=a.recipient_profile_id where a.message_id=current_setting('test.audience_sister')::bigint and p.member_type is distinct from 'sister'::public.member_type),0::bigint,'no brother or unassigned account leaks into sister snapshot');
 select is((select count(*) from public.admin_push_notification_attempts a join public.profiles p on p.id=a.recipient_profile_id where a.message_id=current_setting('test.audience_all')::bigint and p.member_type is null),1::bigint,'unassigned account receives only an all-audience message');
+set local role service_role;
 select is((select count(*) from public.claim_admin_push_notifications(current_setting('test.audience_brother')::bigint,'85000000-0000-0000-0000-000000000001')),0::bigint,'targeted retries never reclaim attempted devices');
 select throws_ok($$select * from public.claim_admin_push_notifications(current_setting('test.audience_sister')::bigint,'85000000-0000-0000-0000-000000000002')$$,'42501',null,'targeting preserves the dispatch admin check');
-delete from public.push_notification_devices where profile_id=(select id from public.profiles where user_id='85000000-0000-0000-0000-000000000002');
 reset role;
+delete from public.push_notification_devices where profile_id=(select id from public.profiles where user_id='85000000-0000-0000-0000-000000000002');
 set local role authenticated;
 select set_config('test.audience_empty',public.admin_prepare_push_message('Empty','Body','brother')::text,true);
 reset role;

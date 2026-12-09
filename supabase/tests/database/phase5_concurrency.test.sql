@@ -168,11 +168,11 @@ do $$
 begin
   perform extensions.dblink_connect(
     'phase5_admin_a',
-    'host=supabase_db_ziyara port=5432 dbname=postgres user=postgres password=postgres'
+    format('host=%s port=%s dbname=%s user=postgres password=postgres', inet_server_addr(), current_setting('port'), current_database())
   );
   perform extensions.dblink_connect(
     'phase5_admin_b',
-    'host=supabase_db_ziyara port=5432 dbname=postgres user=postgres password=postgres'
+    format('host=%s port=%s dbname=%s user=postgres password=postgres', inet_server_addr(), current_setting('port'), current_database())
   );
 
   perform extensions.dblink_send_query(
@@ -244,7 +244,7 @@ begin
     connection_name := format('phase5_question_%s', connection_index);
     perform extensions.dblink_connect(
       connection_name,
-      'host=supabase_db_ziyara port=5432 dbname=postgres user=postgres password=postgres'
+      format('host=%s port=%s dbname=%s user=postgres password=postgres', inet_server_addr(), current_setting('port'), current_database())
     );
     perform extensions.dblink_send_query(
       connection_name,
@@ -330,11 +330,11 @@ do $$
 begin
   perform extensions.dblink_connect(
     'phase5_group_respond_first',
-    'host=supabase_db_ziyara port=5432 dbname=postgres user=postgres password=postgres'
+    format('host=%s port=%s dbname=%s user=postgres password=postgres', inet_server_addr(), current_setting('port'), current_database())
   );
   perform extensions.dblink_connect(
     'phase5_group_close_second',
-    'host=supabase_db_ziyara port=5432 dbname=postgres user=postgres password=postgres'
+    format('host=%s port=%s dbname=%s user=postgres password=postgres', inet_server_addr(), current_setting('port'), current_database())
   );
 
   perform extensions.dblink_send_query(
@@ -414,11 +414,11 @@ do $$
 begin
   perform extensions.dblink_connect(
     'phase5_group_close_first',
-    'host=supabase_db_ziyara port=5432 dbname=postgres user=postgres password=postgres'
+    format('host=%s port=%s dbname=%s user=postgres password=postgres', inet_server_addr(), current_setting('port'), current_database())
   );
   perform extensions.dblink_connect(
     'phase5_group_respond_second',
-    'host=supabase_db_ziyara port=5432 dbname=postgres user=postgres password=postgres'
+    format('host=%s port=%s dbname=%s user=postgres password=postgres', inet_server_addr(), current_setting('port'), current_database())
   );
 
   perform extensions.dblink_send_query(

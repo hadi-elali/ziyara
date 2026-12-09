@@ -16,6 +16,8 @@ select has_column('public', 'religious_contents', 'body', 'whole text belongs to
 select hasnt_table('public', 'religious_text_paragraphs', 'no paragraph table remains');
 select has_table('public', 'religious_content_imports', 'original imports have private storage');
 select ok(not has_function_privilege('anon', 'public.admin_save_reader_content(jsonb,jsonb,text,text,timestamptz)', 'execute'), 'anonymous writes are not granted');
+select ok(not has_function_privilege('anon', 'public.admin_delete_reader_content(text,timestamptz)', 'execute'), 'anonymous deletes are not granted');
+select ok(not has_table_privilege('authenticated', 'public.religious_contents', 'delete'), 'table deletes require the RPC');
 select ok(not has_table_privilege('authenticated', 'public.religious_contents', 'insert'), 'direct document writes remain revoked');
 select ok(not has_table_privilege('authenticated', 'public.religious_content_imports', 'update'), 'direct import writes remain revoked');
 
@@ -81,6 +83,8 @@ select is((select count(*) from public.religious_contents where id = 'reader-imp
 select is((select array_agg(block ->> 'kind' order by ordinality) from public.religious_contents, jsonb_array_elements(reader_blocks) with ordinality as entries(block, ordinality) where id = 'reader-import-test'), array['introduction','text','note'], 'block order is preserved');
 select is((select count(*) from public.religious_content_imports where content_id = 'reader-import-test'), 0::bigint, 'original stays private after publication');
 select throws_ok($$update public.religious_contents set title = 'Changed' where id = 'reader-import-test'$$, '42501', null, 'reader cannot bypass the admin RPC');
+select throws_ok($$select public.admin_delete_reader_content('reader-import-test',
+  (select updated_at from public.religious_contents where id = 'reader-import-test'))$$, '42501', null, 'ordinary users cannot delete published texts');
 reset role;
 select set_config('request.jwt.claim.sub', '', true);
 set local role anon;
@@ -93,6 +97,29 @@ reset role;
 select set_config('request.jwt.claim.sub', '89130000-0000-0000-0000-000000000002', true);
 set local role authenticated;
 select is((select count(*) from public.religious_contents where id = 'reader-import-test'), 0::bigint, 'withdrawn text disappears from online catalog');
+reset role;
+
+create temporary table reader_delete_version as select version from public.reader_catalog_version;
+grant select on reader_delete_version to authenticated;
+select set_config('request.jwt.claim.sub', '89130000-0000-0000-0000-000000000001', true);
+set local role authenticated;
+select throws_ok($$select public.admin_delete_reader_content('ziyarat-ashura',
+  (select updated_at from public.religious_contents where id = 'ziyarat-ashura'))$$, '22023', null, 'bundled contents are protected');
+select throws_ok($$select public.admin_delete_reader_content('reader-url-test', '2000-01-01')$$,
+  '40001', null, 'a stale confirmation cannot delete a revised text');
+select ok(exists(select 1 from public.religious_content_imports where content_id = 'reader-url-test'), 'conflict preserves the original import');
+select lives_ok($$select public.admin_delete_reader_content('reader-import-test',
+  (select updated_at from public.religious_contents where id = 'reader-import-test'))$$, 'admin can delete a draft');
+select is((select version from public.reader_catalog_version), (select version from reader_delete_version), 'draft deletion leaves public version alone');
+select lives_ok($$select public.admin_delete_reader_content('reader-url-test',
+  (select updated_at from public.religious_contents where id = 'reader-url-test'))$$, 'admin can delete a published import');
+select lives_ok($$select public.admin_delete_reader_content('reader-url-test', now())$$, 'already deleted imports can be retried');
+select is((select count(*) from public.religious_contents where id in ('reader-import-test', 'reader-url-test')), 0::bigint, 'both deleted documents are gone');
+select is((select count(*) from public.religious_content_imports where content_id in ('reader-import-test', 'reader-url-test')), 0::bigint, 'both private originals are gone');
+select is((select count(*) from public.published_reader_documents where id = 'reader-url-test'), 0::bigint, 'deleted text is absent from the catalog');
+select is((select version from public.reader_catalog_version), (select version + 1 from reader_delete_version), 'only the first published deletion advances the version');
+select throws_ok($$select public.admin_save_reader_content(meta, blocks, '', '', now()) from reader_test_payload$$,
+  '40001', null, 'an editor opened before deletion cannot recreate the text');
 reset role;
 
 select * from finish();

@@ -9,7 +9,8 @@ import {
   useRef,
   useState,
 } from 'react';
-import { AppState, Platform } from 'react-native';
+import { useCoalescedRead } from '@/features/network/coalesced-read';
+import { watchTravelSnapshot } from '@/features/network/watch-travel-snapshot';
 
 import type {
   OrganizationGroup,
@@ -55,6 +56,7 @@ export type TripGroupLocationResponseInput = {
 
 type TripGroupContextValue = {
   deleteGroup: (groupId: number) => Promise<TripGroupActionResult>;
+  groupCount: number;
   groups: TripGroupState[];
   hasSyncError: boolean;
   isLoading: boolean;
@@ -73,21 +75,63 @@ type TripGroupContextValue = {
 };
 
 type TripGroupSnapshot = {
+  count: number;
   groups: OrganizationGroup[];
   locationRequests: OrganizationGroupLocationRequest[];
   members: OrganizationGroupMember[];
 };
 
 const emptySnapshot: TripGroupSnapshot = {
+  count: 0,
   groups: [],
   locationRequests: [],
   members: [],
 };
-const fallbackRefreshIntervalMs = 60_000;
-const fallbackRefreshJitterMs = 30_000;
+let nextChannelId = 0;
 const TripGroupContext = createContext<TripGroupContextValue | null>(null);
 
-export function TripGroupProvider({ children }: PropsWithChildren) {
+type GroupView = 'home' | 'members' | 'admin' | 'count';
+async function readGroupSnapshot(userId: string, view: GroupView, allGroups: boolean): Promise<TripGroupSnapshot> {
+  if (view === 'count') {
+    const { count, error } = await withSupabaseReadTimeout((signal) =>
+      supabase.from('organization_groups').select('id', { head: true, count: 'exact' }).abortSignal(signal));
+    if (error) throw error;
+    return { ...emptySnapshot, count: count ?? 0 };
+  }
+  // At most one membership per account. Home needs only its own row,
+  // including for an administrator who is travelling as a group leader.
+  const own = allGroups ? null : await withSupabaseReadTimeout((signal) =>
+    supabase.rpc('get_organization_group_members').eq('user_id', userId).abortSignal(signal));
+  if (own?.error) throw own.error;
+  const groupIds = own?.data?.map((row) => row.group_id) ?? [];
+  if (!allGroups && !groupIds.length) return emptySnapshot;
+  const none = { data: [], error: null };
+  const [groupsResult, membersResult, requestsResult] = await Promise.all([
+    withSupabaseReadTimeout((signal) => {
+      const query = supabase.from('organization_groups').select('id, name, created_at, updated_at').order('name');
+      return (allGroups ? query : query.in('id', groupIds)).abortSignal(signal);
+    }),
+    allGroups || view === 'members' ? withSupabaseReadTimeout((signal) => {
+      const query = supabase.rpc('get_organization_group_members');
+      return (allGroups ? query : query.in('group_id', groupIds)).abortSignal(signal);
+    }) : own ?? none,
+    allGroups || own?.data?.some((member) => member.is_leader) ? withSupabaseReadTimeout((signal) => {
+      const query = supabase.from('organization_group_location_requests').select(
+        'id, group_id, leader_user_id, status, requested_at, responded_at, latitude, longitude, accuracy_meters, location_expires_at');
+      return (allGroups ? query : query.eq('leader_user_id', userId)).abortSignal(signal);
+    }) : none,
+  ]);
+
+  if (groupsResult.error) throw groupsResult.error;
+  if (membersResult.error) throw membersResult.error;
+  if (requestsResult.error) throw requestsResult.error;
+  const groups = groupsResult.data ?? [];
+  return { groups, count: groups.length, locationRequests: requestsResult.data ?? [], members: membersResult.data ?? [] };
+}
+
+export function TripGroupProvider({ children, view = 'home' }: PropsWithChildren<{
+  view?: GroupView;
+}>) {
   const { isLoading: isAuthLoading, isAdmin, session } = useAuth();
   const userId = session?.user.id ?? null;
   const userIdRef = useRef(userId);
@@ -100,13 +144,17 @@ export function TripGroupProvider({ children }: PropsWithChildren) {
   >(null);
   const stateVersion = useRef(0);
   const syncedScopeRef = useRef<string | null>(null);
-  const scope = userId ? `${userId}:${isAdmin}` : null;
+  const allGroups = isAdmin && view === 'admin';
+  const scope = userId ? `${userId}:${isAdmin}:${view}` : null;
+  const currentScope = useRef(scope);
 
   useEffect(() => {
     userIdRef.current = userId;
-  }, [userId]);
+    currentScope.current = scope;
+  }, [scope, userId]);
 
-  const refresh = useCallback(async () => {
+  const load = useCallback(async () => {
+    if (currentScope.current !== scope) return;
     const requestVersion = ++stateVersion.current;
 
     if (!userId) {
@@ -126,41 +174,12 @@ export function TripGroupProvider({ children }: PropsWithChildren) {
     );
 
     try {
-      const [groupsResult, membersResult, requestsResult] = await Promise.all([
-        withSupabaseReadTimeout((signal) =>
-          supabase
-            .from('organization_groups')
-            .select(
-              'id, name, created_at, updated_at',
-            )
-            .order('name')
-            .abortSignal(signal)
-        ),
-        withSupabaseReadTimeout((signal) =>
-          supabase.rpc('get_organization_group_members').abortSignal(signal)
-        ),
-        withSupabaseReadTimeout((signal) =>
-          supabase
-            .from('organization_group_location_requests')
-            .select(
-              'id, group_id, leader_user_id, status, requested_at, responded_at, latitude, longitude, accuracy_meters, location_expires_at',
-            )
-            .abortSignal(signal)
-        ),
-      ]);
-
-      if (groupsResult.error) throw groupsResult.error;
-      if (membersResult.error) throw membersResult.error;
-      if (requestsResult.error) throw requestsResult.error;
+      const next = await readGroupSnapshot(userId, view, allGroups);
 
       if (
         requestVersion === stateVersion.current && userIdRef.current === userId
       ) {
-        setSnapshot({
-          groups: groupsResult.data ?? [],
-          locationRequests: requestsResult.data ?? [],
-          members: membersResult.data ?? [],
-        });
+        setSnapshot(next);
         syncedScopeRef.current = scope;
         setSyncedScope(scope);
         setSyncErrorMessage(null);
@@ -179,60 +198,26 @@ export function TripGroupProvider({ children }: PropsWithChildren) {
         setSyncState('error');
       }
     }
-  }, [scope, userId]);
+  }, [allGroups, scope, userId, view]);
+  const reads = useCoalescedRead(load);
+  const { refresh } = reads;
 
   useEffect(() => {
-    if (isAuthLoading) return;
-
-    const initialRefreshTimeout = setTimeout(() => void refresh(), 0);
-    if (!scope) {
-      return () => clearTimeout(initialRefreshTimeout);
-    }
-
-    const channel = supabase.channel(`trip-groups:${scope}`);
-    for (
-      const table of [
-        'organization_groups',
-        'organization_group_members',
-        'organization_group_location_requests',
-      ]
-    ) {
-      channel.on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table },
-        () => void refresh(),
-      );
-    }
-    channel.subscribe();
-
-    let pollingTimeout: ReturnType<typeof setTimeout> | null = null;
-    let stopped = false;
-    const scheduleFallbackRefresh = () => {
-      if (stopped) return;
-      const delay = fallbackRefreshIntervalMs +
-        Math.random() * fallbackRefreshJitterMs;
-      pollingTimeout = setTimeout(
-        () => void refresh().finally(scheduleFallbackRefresh),
-        delay,
-      );
-    };
-    scheduleFallbackRefresh();
-
-    const appStateSubscription = Platform.OS === 'web'
-      ? null
-      : AppState.addEventListener('change', (state) => {
-        if (state === 'active') void refresh();
-      });
-
+    if (isAuthLoading || !scope) return;
+    const channel = supabase.channel(`trip-groups:${scope}:${++nextChannelId}`);
+    const stop = watchTravelSnapshot(channel, view === 'count' ? ['organization_groups'] : [
+      'organization_groups',
+      view === 'home' ? { table: 'organization_group_members', filter: `user_id=eq.${userId}` } : 'organization_group_members',
+      allGroups ? 'organization_group_location_requests' :
+        { table: 'organization_group_location_requests', filter: `leader_user_id=eq.${userId}` },
+    ], refresh);
     return () => {
-      stopped = true;
-      clearTimeout(initialRefreshTimeout);
+      stop();
       stateVersion.current += 1;
-      if (pollingTimeout) clearTimeout(pollingTimeout);
-      appStateSubscription?.remove();
+      reads.reset();
       void supabase.removeChannel(channel);
     };
-  }, [isAuthLoading, refresh, scope]);
+  }, [allGroups, isAuthLoading, reads, refresh, scope, userId, view]);
 
   useEffect(() => {
     const deadlines = snapshot.locationRequests.flatMap((request) =>
@@ -275,10 +260,10 @@ export function TripGroupProvider({ children }: PropsWithChildren) {
         }
       }
 
-      await refresh();
+      if (currentScope.current === scope) await refresh(true);
       return { error: result.error };
     },
-    [refresh, userId],
+    [refresh, scope, userId],
   );
 
   const saveGroup = useCallback(
@@ -366,6 +351,7 @@ export function TripGroupProvider({ children }: PropsWithChildren) {
     () => ({
       deleteGroup,
       groups,
+      groupCount: syncedScope === scope ? snapshot.count : 0,
       hasSyncError: syncedScope === scope && syncState === 'error',
       isLoading: isAuthLoading ||
         (scope !== null && (syncedScope !== scope || syncState === 'loading')),
@@ -385,6 +371,7 @@ export function TripGroupProvider({ children }: PropsWithChildren) {
       requestLeaderLocation,
       respondToLocationRequest,
       saveGroup,
+      snapshot.count,
       scope,
       syncedScope,
       syncErrorMessage,

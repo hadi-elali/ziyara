@@ -47,14 +47,18 @@ export default function RootLayout() {
 }
 
 function AppProviders() {
+  const path = usePathname();
+  const busView = path === '/admin/transport' ? 'admin' : path === '/bus' ? 'selection' : 'home';
+  const groupView = path === '/admin/organization' || path === '/admin/transport' ? 'admin'
+    : path === '/group' ? 'members' : path === '/admin' ? 'count' : 'home';
   return (
     <AppErrorBoundary>
       <AppI18nProvider>
         <AppThemeProvider>
           <AuthProvider>
-            <BusManagementProvider>
-              <TripGroupProvider>
-                <DailyProgramProvider>
+            <BusManagementProvider view={busView}>
+              <TripGroupProvider view={groupView}>
+                <DailyProgramProvider history={path === '/admin/program'}>
                   <WakeUpCallProvider>
                     <GeneralAlarmNotificationsProvider>
                       <TripGuidanceProvider>
@@ -187,6 +191,7 @@ function RootNavigation() {
             />
             <Stack.Screen name="city/[city]" options={{ title: t('nav.city') }} />
             <Stack.Screen name="place/[slug]" options={{ title: t('nav.placeDetails') }} />
+            <Stack.Screen name="biography/[slug]" options={{ title: t('biography.title') }} />
             <Stack.Screen name="about" options={{ title: t('nav.about') }} />
             <Stack.Screen name="account" options={{ title: t('nav.account') }} />
             <Stack.Screen name="alarm" options={{ title: t('wakeUp.title') }} />

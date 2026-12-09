@@ -53,14 +53,15 @@ import { AdminQuestionRoundPanel } from '@/features/question-round/AdminQuestion
 import { AdminEmergencySendRestriction } from '@/features/emergency/AdminEmergencySendRestriction';
 import { useQuestionRound } from '@/features/question-round/question-round-context';
 import { useI18n } from '@/features/i18n/i18n';
+import { useCoalescedRead } from '@/features/network/coalesced-read';
 import {
   getOriginalErrorMessage,
   withSupabaseReadTimeout,
 } from '@/features/network/supabase-read';
 import { AdminMeetingPointPanel } from '@/features/trip-guidance/AdminMeetingPointPanel';
 import { useTripGuidance } from '@/features/trip-guidance/trip-guidance-context';
-import { useTheme } from '@/hooks/use-theme';
 import { useTripGroups } from '@/features/trip-groups/trip-group-context';
+import { useTheme } from '@/hooks/use-theme';
 
 const adminPageSize = 200;
 const assignableRoles: AppRole[] = ['user', 'medical_staff', 'organization_team', 'scholar', 'admin'];
@@ -125,8 +126,9 @@ export function AdminDashboard({ section }: { section?: AdminSection }) {
     dailyPrograms,
     localISODate(),
   ).length;
+  const { groupCount, hasSyncError: hasGroupError } = useTripGroups();
   const { activeCheck, hasSyncError: hasGroupCheckSyncError } = useGroupCheck();
-  const { groups, hasSyncError: hasTripGroupSyncError } = useTripGroups();
+
   const { call: wakeUpCall, scheduledCalls, error: wakeUpError } = useWakeUpCall();
   const { activeRound, hasSyncError: hasQuestionRoundSyncError } = useQuestionRound();
   const {
@@ -163,16 +165,32 @@ export function AdminDashboard({ section }: { section?: AdminSection }) {
     [language, searchQuery, users],
   );
 
-  const loadUsers = useCallback(async (showRefreshIndicator = false) => {
+  const needsLists = section === 'users' || section === 'organization' || section === 'families' ||
+    section === 'alarm' || section === 'transport';
+  const [counts, setCounts] = useState({ users: 0, families: 0 });
+
+  const readUsers = useCallback(async () => {
+    if (section && !needsLists) return;
     const requestSequence = ++usersRequestSequence.current;
     setReadErrorMessage(null);
     setIsLoading(true);
-    setIsRefreshing(showRefreshIndicator);
 
     try {
+      if (!section) {
+        const [usersCount, familiesCount] = await Promise.all([
+          withSupabaseReadTimeout((signal) => supabase.from('profiles').select('id', { head: true, count: 'exact' }).abortSignal(signal)),
+          withSupabaseReadTimeout((signal) => supabase.from('account_families').select('id', { head: true, count: 'exact' }).abortSignal(signal)),
+        ]);
+        if (usersCount.error) throw usersCount.error;
+        if (familiesCount.error) throw familiesCount.error;
+        if (requestSequence === usersRequestSequence.current) {
+          setCounts({ users: usersCount.count ?? 0, families: familiesCount.count ?? 0 });
+        }
+        return;
+      }
       const [nextUsers, nextFamilies] = await Promise.all([
         fetchAllAdminUsers(),
-        fetchAdminFamilies(),
+        section === 'alarm' ? Promise.resolve([]) : fetchAdminFamilies(),
       ]);
 
       if (requestSequence === usersRequestSequence.current) {
@@ -190,7 +208,13 @@ export function AdminDashboard({ section }: { section?: AdminSection }) {
         setIsRefreshing(false);
       }
     }
-  }, []);
+  }, [needsLists, section]);
+
+  const userReads = useCoalescedRead(readUsers);
+  const loadUsers = useCallback((showRefreshIndicator = false) => {
+    if (showRefreshIndicator && (!section || needsLists)) setIsRefreshing(true);
+    return userReads.refresh();
+  }, [needsLists, section, userReads]);
 
   const applyFamilyChange = useCallback(
     (change: AccountFamilyChange) => {
@@ -254,7 +278,7 @@ export function AdminDashboard({ section }: { section?: AdminSection }) {
         setExpandedRoleUserId(null);
 
         if (profile?.user_id === userId) {
-          await refreshProfile();
+          await refreshProfile(true);
         }
       } catch (error) {
         const message = getOriginalErrorMessage(error);
@@ -291,7 +315,7 @@ export function AdminDashboard({ section }: { section?: AdminSection }) {
           ? { is_sick: data, ...(data ? { is_battery_empty: false } : {}) }
           : { is_battery_empty: data, ...(data ? { is_sick: false } : {}) }) } : entry));
       setStatusFeedback({ type: 'success', userId: user.user_id });
-      if (profile?.user_id === user.user_id) await refreshProfile();
+      if (profile?.user_id === user.user_id) await refreshProfile(true);
     } catch {
       setStatusFeedback({ type: 'error', userId: user.user_id, message: t('admin.sickness.error') });
     } finally {
@@ -359,10 +383,11 @@ export function AdminDashboard({ section }: { section?: AdminSection }) {
 
     return () => {
       clearTimeout(initialLoadTimeout);
+      userReads.reset();
       usersRequestSequence.current += 1;
       setIsRefreshing(false);
     };
-  }, [loadUsers]));
+  }, [loadUsers, userReads]));
 
   const toggleUserDetails = (userId: string) => {
     setRoleFeedback(null);
@@ -420,13 +445,13 @@ export function AdminDashboard({ section }: { section?: AdminSection }) {
                       icon="people"
                       onPress={() => router.push(adminSectionRoute('organization'))}
                       status={t(
-                        hasTripGroupSyncError
+                        hasGroupError
                           ? 'admin.section.organization.error'
                           : 'tripGroups.groupCount',
-                        { count: groups.length },
+                        { count: groupCount },
                       )}
                       statusColor={
-                        hasTripGroupSyncError ? 'danger' : groups.length ? 'success' : 'textSecondary'
+                        hasGroupError ? 'danger' : groupCount ? 'success' : 'textSecondary'
                       }
                       title={t('admin.section.organization.title')}
                     />
@@ -562,7 +587,7 @@ export function AdminDashboard({ section }: { section?: AdminSection }) {
                           : !hasLoaded
                             ? t('admin.section.families.loading')
                             : t('admin.section.families.count', {
-                                count: families.length,
+                                count: counts.families,
                               })
                       }
                       statusColor={hasError ? 'danger' : 'textSecondary'}
@@ -579,7 +604,7 @@ export function AdminDashboard({ section }: { section?: AdminSection }) {
                           ? t('admin.section.users.error')
                           : !hasLoaded
                             ? t('admin.section.users.loading')
-                            : t('admin.section.users.count', { count: users.length })
+                            : t('admin.section.users.count', { count: counts.users })
                       }
                       statusColor={hasError ? 'danger' : 'textSecondary'}
                       title={t('admin.section.users.title')}

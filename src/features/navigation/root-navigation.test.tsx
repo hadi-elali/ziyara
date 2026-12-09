@@ -252,6 +252,7 @@ describe('root startup route guards', () => {
     Object.assign(mockCheck, { isLoading: false, isBlocking: false });
     routes = await renderNavigation();
     expect(routes[0]).toBe('(tabs)');
+    expect(routes).toContain('biography/[slug]');
     expect(routes).not.toContain('startup');
   });
 
@@ -262,6 +263,7 @@ describe('root startup route guards', () => {
     expect(routes[0]).toBe('check-in');
     expect(routes).not.toContain('admin');
     expect(routes).not.toContain('admin/[section]');
+    expect(routes).not.toContain('biography/[slug]');
     expect(routes).toContain('emergency');
     expect(routes).toContain('emergency-dashboard');
   });

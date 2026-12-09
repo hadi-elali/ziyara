@@ -225,7 +225,8 @@ export type DailyProgramItem = {
   push_started_at: string | null;
 };
 
-export type DailyProgram = DailyProgramRow & { items: DailyProgramItem[] };
+export type DailyProgram = Pick<DailyProgramRow, 'id' | 'program_date' | 'title' | 'details'> &
+  Partial<Omit<DailyProgramRow, 'id' | 'program_date' | 'title' | 'details'>> & { items: DailyProgramItem[] };
 
 export type DailyProgramInput = {
   details: string;
@@ -1278,6 +1279,10 @@ export type Database = {
         };
         Returns: ReligiousContentRecord;
       };
+      admin_delete_reader_content: {
+        Args: { p_content_id: string; p_expected_updated_at: string };
+        Returns: undefined;
+      };
       get_registration_enabled: { Args: Record<string, never>; Returns: boolean };
       admin_set_registration_enabled: { Args: { p_enabled: boolean }; Returns: boolean };
       admin_set_screen_capture_allowed: { Args: { p_allowed: boolean }; Returns: boolean };
@@ -1364,6 +1369,10 @@ export type Database = {
       admin_upsert_daily_programs: {
         Args: { p_programs: DailyProgramInput[] };
         Returns: DailyProgramRow[];
+      };
+      claim_due_daily_program_notifications: {
+        Args: Record<string, never>;
+        Returns: { attempt_id: number; program_id: number; item_id: number; expo_push_token: string; title: string; body: string }[];
       };
       admin_schedule_daily_program_push: {
         Args: { p_program_id: number; p_scheduled_at: string | null };

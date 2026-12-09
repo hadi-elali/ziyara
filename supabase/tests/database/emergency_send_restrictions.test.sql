@@ -32,11 +32,16 @@ select throws_ok($$select public.admin_restrict_emergency_sender(null, 'Manual r
 reset role;
 
 -- Every non-admin role is rejected, including emergency teams and scholars.
-select set_config('request.jwt.claim.sub', user_id::text, true),
-  throws_ok($$select public.admin_get_emergency_send_restriction('90000000-0000-0000-0000-000000000002')$$, '42501', 'Admin access required.', 'non-admin cannot inspect moderation'),
-  throws_ok($$select public.admin_restrict_emergency_sender(1, 'Repeated misuse', '90000000-0000-0000-0000-000000000002')$$, '42501', 'Admin access required.', 'non-admin cannot restrict'),
-  throws_ok($$select public.admin_revoke_emergency_send_restriction(1, '90000000-0000-0000-0000-000000000002')$$, '42501', 'Admin access required.', 'non-admin cannot revoke')
-from public.profiles where user_id::text like '90000000-%' and role <> 'admin';
+select format($test$
+  select set_config('request.jwt.claim.sub', %L, true);
+  set local role authenticated;
+  select throws_ok($$select public.admin_get_emergency_send_restriction('90000000-0000-0000-0000-000000000002')$$, '42501', 'Admin access required.', 'non-admin cannot inspect moderation');
+  select throws_ok($$select public.admin_restrict_emergency_sender(1, 'Repeated misuse', '90000000-0000-0000-0000-000000000002')$$, '42501', 'Admin access required.', 'non-admin cannot restrict');
+  select throws_ok($$select public.admin_revoke_emergency_send_restriction(1, '90000000-0000-0000-0000-000000000002')$$, '42501', 'Admin access required.', 'non-admin cannot revoke');
+  reset role;
+$test$, user_id)
+from public.profiles where user_id::text like '90000000-%' and role <> 'admin'
+\gexec
 
 select set_config('request.jwt.claim.sub', '', true);
 set local role authenticated;
@@ -123,17 +128,21 @@ select throws_ok($$select public.submit_emergency_request('medical', 'Blocked un
   'P0001', 'EMERGENCY_SEND_RESTRICTED', 'manual release blocks medical emergencies');
 select throws_ok($$select public.submit_emergency_request('travel', 'Blocked until manual release', 'Lobby')$$,
   'P0001', 'EMERGENCY_SEND_RESTRICTED', 'manual release blocks organizational emergencies');
-do $$
-declare error_detail text;
-begin
+select lives_ok($assertion$
+  do $verify$
+  declare error_detail text;
   begin
-    perform public.submit_emergency_request('medical', 'Inspect manual release error', 'Lobby');
-  exception when sqlstate 'P0001' then
-    get stacked diagnostics error_detail = pg_exception_detail;
+    begin
+      perform public.submit_emergency_request('medical', 'Inspect manual release error', 'Lobby');
+    exception when sqlstate 'P0001' then
+      get stacked diagnostics error_detail = pg_exception_detail;
+    end;
+    if error_detail::jsonb is distinct from '{"restricted_until":"infinity"}'::jsonb then
+      raise exception 'Unexpected moderation error detail: %', error_detail;
+    end if;
   end;
-  perform public.is(error_detail::jsonb, '{"restricted_until":"infinity"}'::jsonb, 'rejection detail serializes manual release without private data');
-end;
-$$;
+  $verify$;
+$assertion$, 'rejection detail serializes manual release without private data');
 select set_config('request.jwt.claim.sub', '90000000-0000-0000-0000-000000000001', true);
 select lives_ok($$select public.admin_revoke_emergency_send_restriction((select id from restriction_fixture where name = 'permanent'),
   '90000000-0000-0000-0000-000000000002')$$, 'admin explicitly releases indefinite restriction');

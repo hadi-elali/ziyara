@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(33);
+select plan(35);
 
 insert into auth.users(id,email,raw_user_meta_data)
 select ('84000000-0000-0000-0000-' || lpad(n::text,12,'0'))::uuid,
@@ -118,6 +118,15 @@ set local role authenticated;
 select set_config('test.request',(public.admin_request_organization_group_location(current_setting('test.group')::bigint,'84000000-0000-0000-0000-000000000006')).id::text,true);
 set local role service_role;
 select is((select count(*) from public.claim_group_location_notifications(current_setting('test.request')::bigint,'84000000-0000-0000-0000-000000000001')),100::bigint,'claims respect the Expo batch limit');
+reset role;
+update public.organization_group_location_requests set requested_at=now()-interval '15 minutes'
+where id=current_setting('test.request')::bigint;
+set local role service_role;
+select is((select count(*) from public.claim_group_location_notifications(current_setting('test.request')::bigint,'84000000-0000-0000-0000-000000000001')),0::bigint,'expiry between batches stops the remaining push');
+select is((select count(*) from public.group_location_push_attempts where request_id=current_setting('test.request')::bigint and claimed_at is null),1::bigint,'expiry preserves the unclaimed attempt');
+reset role;
+update public.organization_group_location_requests set requested_at=now() where id=current_setting('test.request')::bigint;
+set local role service_role;
 select is((select count(*) from public.claim_group_location_notifications(current_setting('test.request')::bigint,'84000000-0000-0000-0000-000000000001')),1::bigint,'the next claim resumes remaining devices');
 select is((select count(*) from public.claim_group_location_notifications(current_setting('test.request')::bigint,'84000000-0000-0000-0000-000000000001')),0::bigint,'all batch claims remain idempotent');
 set local role authenticated;

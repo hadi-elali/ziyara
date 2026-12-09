@@ -260,6 +260,13 @@ describe('family registration', () => {
     expect(renderer.root.findAllByType(TextInput).some(node => node.props.accessibilityLabel === 'auth.birthDate')).toBe(false);
   });
 
+  it.each([2, 3])('shows the luggage allowance without a suitcase input for account coverage choice %i', async coverage => {
+    await render();
+    await choice(coverage);
+    expect(hasText('luggage.registrationNotice')).toBe(true);
+    expect(input('luggage.count')).toBeUndefined();
+  });
+
   it.each([2, 3])('asks only for birthdays for account coverage choice %i', async coverage => {
     await render(); await choice(coverage);
     expect(input('auth.birthDate').props.editable).toBe(true);

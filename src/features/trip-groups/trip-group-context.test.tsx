@@ -12,11 +12,27 @@ const mockInvoke = jest.fn<(name: string, options: unknown) => Promise<{
 }>>();
 const mockAuth = { isLoading: true, isAdmin: true, session: { user: { id: 'admin-1' } } };
 const mockRefreshSession = jest.fn();
+const mockFilter = jest.fn();
+const mockMember = { group_id: 7, user_id: 'admin-1', is_leader: true, party_size: 1, display_name: 'Leader', family_name: null };
+const mockMemberRows = jest.fn(async () => ({ data: [mockMember], error: null }));
+function mockQuery(source: string) {
+  const builder = {
+    select: () => builder, order: () => builder,
+    eq: (column: string, value: unknown) => { mockFilter(source, column, value); return builder; },
+    in: (column: string, value: unknown) => { mockFilter(source, column, value); return builder; },
+    abortSignal: () => source === 'members' ? mockMemberRows() : Promise.resolve({
+      data: source === 'organization_groups' ? [{ id: 7, name: 'Group' }] : [], error: null,
+    }),
+  };
+  return builder;
+}
 jest.mock('@/features/auth/auth-context', () => ({ useAuth: () => mockAuth }));
 jest.mock('@/features/auth/supabase', () => ({
   supabase: {
-    rpc: (name: string, args: unknown) => mockRpc(name, args),
-    from: () => ({ select: () => ({ order: () => ({ data: [], error: null }), data: [], error: null }) }),
+    rpc: (name: string, args: unknown) => name === 'get_organization_group_members' ? mockQuery('members') : mockRpc(name, args),
+    from: (name: string) => mockQuery(name),
+    channel: () => { const channel = { on: () => channel, subscribe: () => channel }; return channel; },
+    removeChannel: jest.fn(),
     functions: { invoke: (name: string, options: unknown) => mockInvoke(name, options) },
     auth: { refreshSession: () => mockRefreshSession() },
   },
@@ -54,6 +70,20 @@ describe('group location request push', () => {
     await act(async () => { result = await currentContext.requestLeaderLocation(7, 'leader-2'); });
     return result;
   }
+
+  it('shares overlapping Home reads and scopes even an admin to their own group and requests', async () => {
+    await act(async () => { await Promise.all([currentContext.refresh(), currentContext.refresh()]); });
+    expect(mockMemberRows).toHaveBeenCalledTimes(1);
+    expect(mockFilter).toHaveBeenCalledWith('members', 'user_id', 'admin-1');
+    expect(mockFilter).toHaveBeenCalledWith('organization_groups', 'id', [7]);
+    expect(mockFilter).toHaveBeenCalledWith('organization_group_location_requests', 'leader_user_id', 'admin-1');
+    expect(currentContext.groups[0].is_current_user_leader).toBe(true);
+    await act(async () => { renderer?.update(<TripGroupProvider view="admin"><Probe /></TripGroupProvider>); });
+    mockFilter.mockClear();
+    await act(async () => { await currentContext.refresh(); });
+    expect(mockFilter).not.toHaveBeenCalled();
+    expect(mockMemberRows).toHaveBeenCalledTimes(2);
+  });
 
   it('dispatches the saved request ID to the selected leader', async () => {
     expect(await request()).toEqual({ error: null, pushFailed: false });

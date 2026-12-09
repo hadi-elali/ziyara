@@ -9,15 +9,16 @@ import { Button } from '@/components/ui/button';
 import { Screen } from '@/components/ui/screen';
 import { ThemedText } from '@/components/themed-text';
 import { getSourceReferencesByIds } from '@/data/sourceReferences';
+import { useAuth } from '@/features/auth/auth-context';
 import { useI18n } from '@/features/i18n/i18n';
 import {
   localizeReligiousContent,
   localizeSourceReferences,
 } from '@/features/i18n/localizedData';
-import { singleRouteParam } from '@/features/navigation/routes';
+import { adminReaderEditRoute, singleRouteParam } from '@/features/navigation/routes';
 import { ReaderPreferenceControls } from '@/features/reader/ReaderPreferenceControls';
 import { ReligiousParagraph } from '@/features/reader/SegmentedReligiousText';
-import { formatVisibleParagraphs, visibleReaderParagraphs } from '@/features/reader/religious-content-format';
+import { formatVisibleParagraphs, isReaderParagraphVisible } from '@/features/reader/religious-content-format';
 import { useReligiousContent } from '@/features/reader/religious-content-source';
 import { useReaderScrollPosition } from '@/features/reader/useReaderScrollPosition';
 import { useBookmarks } from '@/features/storage/useBookmarks';
@@ -26,21 +27,36 @@ import { MaxContentWidth, Spacing } from '@/constants/theme';
 import type { TextParagraph } from '@/domain/types';
 import { useTheme } from '@/hooks/use-theme';
 
+type ReaderBlock = { paragraph: TextParagraph; number: number };
+
 export default function ReaderScreen() {
   const params = useLocalSearchParams<{ slug?: string | string[] }>();
   const slug = singleRouteParam(params.slug);
   const { content: rawContent, errorKind, errorMessage, isLoading, refresh } = useReligiousContent(slug);
+  const { isAdmin } = useAuth();
   const { isBookmarked, toggleBookmark } = useBookmarks();
   const { preferences } = useReaderPreferences();
   const { language, t } = useI18n();
   const theme = useTheme();
   const [showDisplaySettings, setShowDisplaySettings] = useState(false);
   const content = useMemo(() => rawContent ? localizeReligiousContent(rawContent, language) : undefined, [rawContent, language]);
-  const visibleParagraphs = useMemo(() => visibleReaderParagraphs(content?.paragraphs ?? [], preferences), [content, preferences]);
-  const renderParagraph = useCallback(({ item }: ListRenderItemInfo<TextParagraph>) =>
-    <ReligiousParagraph paragraph={item} preferences={preferences} />, [preferences]);
+  const editableContentId = isAdmin && content?.isImported ? content.id : undefined;
+  const visibleParagraphs = useMemo(() => (content?.paragraphs ?? []).flatMap((paragraph, index) =>
+    isReaderParagraphVisible(paragraph, preferences) ? [{ paragraph, number: index + 1 }] : []), [content, preferences]);
+  const renderParagraph = useCallback(({ item }: ListRenderItemInfo<ReaderBlock>) => (
+    <View style={styles.paragraph}>
+      <ReligiousParagraph paragraph={item.paragraph} preferences={preferences} />
+      {editableContentId ? <Button
+        icon="edit"
+        label={t('contentImport.editBlockNumber', { number: item.number })}
+        onPress={() => router.push(adminReaderEditRoute(editableContentId, item.number))}
+        size="compact"
+        variant="ghost"
+      /> : null}
+    </View>
+  ), [editableContentId, preferences, t]);
   const resumableSlug = content?.type === 'dua' ? undefined : content?.slug;
-  const { listRef, onScroll, onScrollEnd, restoreReadingPosition } = useReaderScrollPosition(resumableSlug);
+  const { listRef, onScroll, onScrollEnd, restoreReadingPosition } = useReaderScrollPosition<ReaderBlock>(resumableSlug);
 
   if (!content && isLoading) {
     return (
@@ -140,6 +156,16 @@ export default function ReaderScreen() {
               style={styles.actionButton}
               variant={showDisplaySettings ? 'primary' : 'ghost'}
             />
+            {editableContentId ? (
+              <Button
+                icon="edit"
+                label={t('contentImport.editText')}
+                onPress={() => router.push(adminReaderEditRoute(editableContentId))}
+                size="compact"
+                style={styles.actionButton}
+                variant="ghost"
+              />
+            ) : null}
           </View>
 
           {showDisplaySettings ? (
@@ -171,8 +197,8 @@ function ParagraphSeparator() {
   return <View style={styles.separator} />;
 }
 
-function paragraphKey(_paragraph: TextParagraph, index: number) {
-  return String(index);
+function paragraphKey(block: ReaderBlock) {
+  return String(block.number);
 }
 
 const styles = StyleSheet.create({
@@ -187,6 +213,7 @@ const styles = StyleSheet.create({
   header: { gap: Spacing.four, marginBottom: Spacing.four },
   footer: { marginTop: Spacing.four },
   separator: { height: Spacing.three },
+  paragraph: { gap: Spacing.one },
   actions: {
     borderRadius: 14,
     borderWidth: StyleSheet.hairlineWidth,

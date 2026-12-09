@@ -40,6 +40,7 @@ it('reopens exact edited blocks and private originals without any paragraph quer
   expect(result.paragraphs).toEqual(edited);
   expect(result.rawText).toBe('Private original');
   expect(mockFrom.mock.calls).toEqual([['religious_contents'], ['religious_content_imports']]);
+  expect(mockEq.mock.calls).toEqual([['id', row.id], ['is_imported', true], ['content_id', row.id]]);
 });
 
 it('opens a directly pasted German document even without a private import record', async () => {

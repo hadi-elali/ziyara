@@ -139,8 +139,17 @@ const askariImages = [
   ),
 ];
 
-// No freely licensed photo found yet; the place card uses its text fallback.
-const mukhayyamImages: PlaceImage[] = [];
+const mukhayyamImages: PlaceImage[] = [
+  {
+    id: 'mukhayyam-battle-of-karbala',
+    asset: require('@/assets/images/places/al-mukhayyam-battle-of-karbala.jpg'),
+    description: 'Gemälde der Schlacht von Karbala mit dem Zeltlager von Imam Hussain.',
+    source: {
+      title: 'WikiShia',
+      url: 'https://en.wikishia.net/view/File:Battle_of_Karbala.jpg',
+    },
+  },
+];
 
 export const allPlaces: Place[] = [
   {
