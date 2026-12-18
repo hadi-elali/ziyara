@@ -204,7 +204,7 @@ describe('family registration', () => {
     await editMember(2, 'Z', 'Anderer Name');
     await submit();
     expect(mockSignUp).toHaveBeenCalledWith('Eltern', 'Familie', ownerAge, 'family@example.com', 'Passwort123', 'brother', 3, 0, 0,
-      [{ name: 'Kind', surname: 'Familie', birth_date: '2020-02-29', age: childAge }, { name: 'Z', surname: 'Anderer Name', birth_date: '2020-02-29', age: childAge }], '1994-01-01');
+      [{ name: 'Kind', surname: 'Familie', birth_date: '2020-02-29', age: childAge }, { name: 'Z', surname: 'Anderer Name', birth_date: '2020-02-29', age: childAge }], '1994-01-01', 3);
     expect(hasText('auth.success.checkEmail')).toBe(true);
   });
 
@@ -212,7 +212,7 @@ describe('family registration', () => {
     await render(); await fillAccount(); await choice(3);
     await editMember(1, 'Kind', 'Familie');
     await choice(2); await submit();
-    expect(mockSignUp).toHaveBeenCalledWith('Eltern', 'Familie', ownerAge, 'family@example.com', 'Passwort123', 'brother', 1, 0, 0, [], '1994-01-01');
+    expect(mockSignUp).toHaveBeenCalledWith('Eltern', 'Familie', ownerAge, 'family@example.com', 'Passwort123', 'brother', 1, 0, 0, [], '1994-01-01', 1);
   });
 
   it('locks all family controls during signup and keeps drafts after a server error', async () => {
@@ -260,11 +260,19 @@ describe('family registration', () => {
     expect(renderer.root.findAllByType(TextInput).some(node => node.props.accessibilityLabel === 'auth.birthDate')).toBe(false);
   });
 
-  it.each([2, 3])('shows the luggage allowance without a suitcase input for account coverage choice %i', async coverage => {
+  it.each([2, 3])('limits each luggage count to the number of people for coverage choice %i', async coverage => {
     await render();
     await choice(coverage);
     expect(hasText('luggage.registrationNotice')).toBe(true);
-    expect(input('luggage.count')).toBeUndefined();
+    const partySize = coverage === 2 ? '1' : '2';
+    expect(input('luggage.count').props.value).toBe('0');
+    expect(input('carryOn.count').props.value).toBe(partySize);
+    await act(async () => {
+      input('luggage.count').props.onChangeText('99');
+      input('carryOn.count').props.onChangeText('0');
+    });
+    expect(input('luggage.count').props.value).toBe(partySize);
+    expect(input('carryOn.count').props.value).toBe('0');
   });
 
   it.each([2, 3])('asks only for birthdays for account coverage choice %i', async coverage => {

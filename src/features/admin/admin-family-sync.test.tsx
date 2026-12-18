@@ -1,5 +1,6 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, jest } from '@jest/globals';
-import { Alert, FlatList, Text, TextInput } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { Alert, FlatList, Switch, Text, TextInput } from 'react-native';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 
 import { AdminDashboard } from '@/features/admin/AdminDashboard';
@@ -49,7 +50,9 @@ jest.mock('@/features/auth/supabase', () => ({ supabase: {
   },
 } }));
 jest.mock('@/features/auth/RequireAuth', () => ({ RequireAuth: ({ children }: { children: React.ReactNode }) => children }));
-jest.mock('@/features/auth/auth-context', () => ({ useAuth: () => ({ profile: { user_id: mockCurrentUserId }, refreshProfile: jest.fn() }) }));
+jest.mock('@/features/auth/auth-context', () => ({ useAuth: () => ({
+  profile: { user_id: mockCurrentUserId, role: 'admin' }, refreshProfile: jest.fn(),
+}) }));
 jest.mock('@/features/bus-management/bus-management-context', () => ({ useBusManagement: () => ({ activeTrip: null }) }));
 jest.mock('@/features/daily-program/daily-program-context', () => ({ useDailyProgram: () => ({ programs: [] }) }));
 jest.mock('@/features/group-check/group-check-context', () => ({ useGroupCheck: () => ({ activeCheck: null }) }));
@@ -204,6 +207,27 @@ describe('admin family and user synchronization', () => {
     jest.useRealTimers();
   });
   afterAll(() => { actGlobal.IS_REACT_ACT_ENVIRONMENT = previousAct; });
+
+  it('offers one dashboard switch for section editing and stores its value for the current admin only', async () => {
+    await act(async () => { renderer = create(<AdminDashboard />); });
+    const sectionSwitch = () => root().findByType(Switch);
+    expect(sectionSwitch().props.accessibilityLabel).toBe('contentImport.editSections');
+    expect(sectionSwitch().props.disabled).toBe(false);
+    expect(sectionSwitch().props.value).toBe(false);
+    await act(async () => sectionSwitch().props.onValueChange(true));
+    expect(sectionSwitch().props.value).toBe(true);
+    expect(await AsyncStorage.getItem('ziyara.admin.readerSectionEditing')).toBe('["current-admin"]');
+
+    mockCurrentUserId = 'other-admin';
+    await act(async () => { renderer!.update(<AdminDashboard />); });
+    expect(sectionSwitch().props.value).toBe(false);
+
+    mockCurrentUserId = 'current-admin';
+    await act(async () => { renderer!.update(<AdminDashboard />); });
+    expect(sectionSwitch().props.value).toBe(true);
+    await act(async () => sectionSwitch().props.onValueChange(false));
+    expect(await AsyncStorage.getItem('ziyara.admin.readerSectionEditing')).toBe('[]');
+  });
 
   it('saves and clears battery-empty status, replaces sickness and locks concurrent status writes', async () => {
     mockReadUsers.mockResolvedValue({ data: users.map((user, index) => ({ ...user, is_sick: index === 0 })), error: null });

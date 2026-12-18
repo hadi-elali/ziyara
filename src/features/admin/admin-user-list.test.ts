@@ -8,6 +8,7 @@ import {
 
 const users: AdminUserSummary[] = [
   {
+    carry_on_count: 0,
     display_name: 'Zainab Ali',
     emergency_on_duty: false,
     family_id: 3,
@@ -86,9 +87,10 @@ describe('admin user list', () => {
     ]);
   });
 
-  it('summiert Personen, Geschlechter, Koffer und SIM-Karten', () => {
+  it('summiert Personen, Geschlechter, Gepäck und SIM-Karten', () => {
     expect(getAdminUserStats(users)).toEqual({
       brotherAccounts: 1,
+      carryOnCount: 2,
       luggageCount: 4,
       representedPeople: 4,
       simCardCount: 4,

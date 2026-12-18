@@ -1,3 +1,4 @@
+import { maqamPrayerActIdPrefix, maqamPrayerInstructions } from '@/data/recommendedActs';
 import type { Place, RecommendedAct, ReligiousContent, SourceReference } from '@/domain/types';
 import type { Language } from '@/features/i18n/i18n';
 
@@ -436,30 +437,11 @@ const placeTranslations: Record<string, Partial<Record<Language, PlaceTranslatio
 const twoRakatPrayerTranslation: Partial<Record<Language, RecommendedActTranslation>> = {
   en: {
     title: 'Pray a two-rakʿah prayer',
-    shortInstruction:
-      'Pray two rakʿahs at this shrine as a recommended act, with humility and attention.',
+    shortInstruction: 'Pray two rakʿahs at this shrine with humility and attention.',
   },
   ar: {
     title: 'صلاة ركعتين',
-    shortInstruction: 'صلِّ ركعتين عند هذا المرقد كعمل مستحب مع الخشوع والتوجه.',
-  },
-};
-
-const recommendedActTranslations: Record<
-  string,
-  Partial<Record<Language, RecommendedActTranslation>>
-> = {
-  'act-ziyarah-imam-ali': {
-    en: {
-      title: 'Review Ziyarat Ameenallah via duas.org',
-      shortInstruction:
-        'Source: duas.org. Add the full text offline only after rights and content review.',
-    },
-    ar: {
-      title: 'مراجعة زيارة أمين الله عبر duas.org',
-      shortInstruction:
-        'المصدر: duas.org. يضاف النص الكامل دون اتصال فقط بعد مراجعة الحقوق والمحتوى.',
-    },
+    shortInstruction: 'صلِّ ركعتين عند هذا المرقد مع الخشوع والتوجه.',
   },
 };
 
@@ -513,34 +495,6 @@ const religiousContentTranslations: Record<
       notes:
         'إدخال مرتبط بالمصدر اعتمادا على duas.org. لا ينسخ النص الكامل إلى التطبيق حتى تكتمل مراجعة الحقوق والمحتوى.',
       title: 'زيارة الناحية للإمام الحسين',
-    },
-  },
-  'ziyarah-imam-ali-placeholder': {
-    en: {
-      paragraphs: [
-        {
-          arabic: placeholderTranslations.en,
-          transliteration: placeholderTranslations.en,
-          translation_de: placeholderTranslations.en,
-        },
-      ],
-      language: 'Arabic',
-      notes:
-        'Source-bound entry based on duas.org. The full text is not copied into the app until rights and content review are complete.',
-      title: 'Ziyarat Ameenallah for Imam Ali',
-    },
-    ar: {
-      paragraphs: [
-        {
-          arabic: placeholderTranslations.ar,
-          transliteration: placeholderTranslations.ar,
-          translation_de: placeholderTranslations.ar,
-        },
-      ],
-      language: 'العربية',
-      notes:
-        'إدخال مرتبط بالمصدر اعتمادا على duas.org. لا ينسخ النص الكامل إلى التطبيق حتى تكتمل مراجعة الحقوق والمحتوى.',
-      title: 'زيارة أمين الله للإمام علي',
     },
   },
   'ziyarat-arbaeen-placeholder': {
@@ -860,11 +814,14 @@ export function localizePlaces(places: Place[], language: Language) {
 export function localizeRecommendedAct(act: RecommendedAct, language: Language): RecommendedAct {
   const translation = act.type === 'prayer' && act.id.startsWith('act-two-rakat-')
     ? twoRakatPrayerTranslation[language]
-    : recommendedActTranslations[act.id]?.[language];
+    : undefined;
 
   return {
     ...act,
     ...translation,
+    ...(act.id.startsWith(maqamPrayerActIdPrefix) && {
+      shortInstruction: maqamPrayerInstructions[language],
+    }),
   };
 }
 

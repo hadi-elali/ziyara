@@ -25,8 +25,8 @@ export default function ResetPasswordScreen() {
   const {
     completePasswordRecovery,
     hasCheckedPasswordRecoveryLink,
-    passwordRecoveryError,
     passwordRecoveryStatus,
+    retryPasswordRecovery,
   } = useAuth();
   const [newPassword, setNewPassword] = useState('');
   const [passwordConfirmation, setPasswordConfirmation] = useState('');
@@ -74,6 +74,9 @@ export default function ResetPasswordScreen() {
 
   const isChecking =
     !hasCheckedPasswordRecoveryLink || passwordRecoveryStatus === 'processing';
+  const canRetry = passwordRecoveryStatus === 'retryable';
+  const requestNewLink = () => router.replace(forgotPasswordRoute());
+  const backToLogin = () => router.replace(loginRoute());
 
   return (
     <Screen contentStyle={styles.screen}>
@@ -85,22 +88,22 @@ export default function ResetPasswordScreen() {
               {t('recovery.checkingLink')}
             </ThemedText>
           </View>
-        ) : isComplete ? (
+        ) : isComplete && passwordRecoveryStatus === 'idle' ? (
           <RecoveryMessage
             actionLabel={t('recovery.goToLogin')}
             body={t('recovery.resetSuccess')}
-            onAction={() => router.replace(loginRoute())}
+            onAction={backToLogin}
             title={t('recovery.resetSuccessTitle')}
             tone="success"
           />
         ) : passwordRecoveryStatus !== 'ready' ? (
           <RecoveryMessage
-            actionLabel={t('recovery.requestNew')}
-            body={passwordRecoveryError?.message ?? ''}
-            onAction={() => router.replace(forgotPasswordRoute())}
-            secondaryActionLabel={t('recovery.backToLogin')}
-            onSecondaryAction={() => router.replace(loginRoute())}
-            title={t('recovery.invalidTitle')}
+            actionLabel={t(canRetry ? 'recovery.retryLink' : 'recovery.requestNew')}
+            body={t(canRetry ? 'recovery.retryBody' : 'recovery.invalidBody')}
+            onAction={canRetry ? () => void retryPasswordRecovery() : requestNewLink}
+            secondaryActionLabel={t(canRetry ? 'recovery.requestNew' : 'recovery.backToLogin')}
+            onSecondaryAction={canRetry ? requestNewLink : backToLogin}
+            title={t(canRetry ? 'recovery.retryTitle' : 'recovery.invalidTitle')}
             tone="danger"
           />
         ) : (

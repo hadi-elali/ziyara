@@ -29,7 +29,10 @@ import {
 } from '@/features/auth/password-recovery-link';
 import { readPersistedSession, supabase, verifySessionUser } from '@/features/auth/supabase';
 import { useCoalescedRead } from '@/features/network/coalesced-read';
-import { withSupabaseReadTimeout } from '@/features/network/supabase-read';
+import {
+  getSupabaseReadFailureKind,
+  withSupabaseReadTimeout,
+} from '@/features/network/supabase-read';
 
 type AuthResult = {
   error: AuthError | null;
@@ -53,7 +56,7 @@ type DeleteAccountResult = {
   error: Error | null;
 };
 
-type PasswordRecoveryStatus = 'error' | 'idle' | 'processing' | 'ready';
+type PasswordRecoveryStatus = 'error' | 'idle' | 'processing' | 'ready' | 'retryable';
 
 type AuthContextValue = {
   changeEmail: (currentPassword: string, newEmail: string) => Promise<AuthResult>;
@@ -68,10 +71,10 @@ type AuthContextValue = {
   hasProfileError: boolean;
   profile: UserProfile | null;
   profileRefreshError: Error | null;
-  passwordRecoveryError: Error | null;
   passwordRecoveryStatus: PasswordRecoveryStatus;
   refreshProfile: (afterChange?: boolean) => Promise<void>;
   requestPasswordReset: (email: string) => Promise<AuthResult>;
+  retryPasswordRecovery: () => Promise<boolean>;
   session: Session | null;
   signIn: (email: string, password: string) => Promise<AuthResult>;
   signOut: () => Promise<AuthResult>;
@@ -87,7 +90,9 @@ type AuthContextValue = {
     simCardCount: number,
     familyMembers?: RegistrationFamilyMemberInput[],
     birthDate?: string,
+    carryOnCount?: number,
   ) => Promise<SignUpResult>;
+  updateCarryOnCount: (carryOnCount: number) => Promise<ProfileUpdateResult>;
   updateLuggageCount: (luggageCount: number) => Promise<ProfileUpdateResult>;
   updatePartySize: (partySize: number) => Promise<ProfileUpdateResult>;
   updateSimCardCount: (simCardCount: number) => Promise<ProfileUpdateResult>;
@@ -102,10 +107,18 @@ type ProfileSyncState = {
 };
 
 type PasswordRecoveryState = {
-  error: Error | null;
   hasCheckedLink: boolean;
   status: PasswordRecoveryStatus;
 };
+
+type PasswordRecoveryAttempt = {
+  key: string;
+  result: Promise<boolean>;
+  retryUrl: string | null;
+};
+
+const profileColumns =
+  'id, user_id, display_name, member_type, party_size, luggage_count, sim_card_count, family_id, role, is_sick, is_battery_empty, created_at, updated_at, carry_on_count';
 
 const initialProfileSyncState: ProfileSyncState = {
   error: null,
@@ -115,7 +128,6 @@ const initialProfileSyncState: ProfileSyncState = {
 };
 
 const initialPasswordRecoveryState: PasswordRecoveryState = {
-  error: null,
   hasCheckedLink: false,
   status: 'idle',
 };
@@ -176,6 +188,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
   const sessionUserIdRef = useRef<string | null>(null);
   const sessionRef = useRef<Session | null>(null);
   const pendingSessionCleanup = useRef<Promise<void> | null>(null);
+  const passwordRecoveryAttempt = useRef<PasswordRecoveryAttempt | null>(null);
 
   const updateProfileSyncState = useCallback(
     (update: (current: ProfileSyncState) => ProfileSyncState) => {
@@ -229,64 +242,84 @@ export function AuthProvider({ children }: PropsWithChildren) {
   }, [applySession]);
 
   const handlePasswordRecoveryUrl = useCallback(
-    async (url: string) => {
+    async (url: string, retry = false) => {
       const recoveryLink = parsePasswordRecoveryLink(url);
 
       if (!recoveryLink) {
         return false;
       }
 
-      setPasswordRecoveryState({
-        error: null,
-        hasCheckedLink: true,
-        status: 'processing',
-      });
-
-      if (recoveryLink.kind === 'error') {
-        setPasswordRecoveryState({
-          error: new Error(recoveryLink.errorDescription),
-          hasCheckedLink: true,
-          status: 'error',
-        });
-        return true;
+      const key = JSON.stringify(recoveryLink);
+      const previousAttempt = passwordRecoveryAttempt.current;
+      // Linking can deliver the same callback via both the launch URL and a URL event.
+      if (previousAttempt?.key === key && (!retry || !previousAttempt.retryUrl)) {
+        return previousAttempt.result;
       }
 
-      await pendingSessionCleanup.current?.catch(() => undefined);
-      const result =
-        recoveryLink.kind === 'implicit'
-          ? await supabase.auth.setSession({
-              access_token: recoveryLink.accessToken,
-              refresh_token: recoveryLink.refreshToken,
-            })
-          : recoveryLink.kind === 'pkce'
-            ? await supabase.auth.exchangeCodeForSession(
-                recoveryLink.code,
-                recoveryLink.flowId ? { flowId: recoveryLink.flowId } : undefined,
-              )
-            : await supabase.auth.verifyOtp({
-                token_hash: recoveryLink.tokenHash,
-                type: 'recovery',
-              });
+      const attempt: PasswordRecoveryAttempt = {
+        key,
+        retryUrl: null,
+        result: Promise.resolve().then(async () => {
+          await previousAttempt?.result;
+          await pendingSessionCleanup.current?.catch(() => undefined);
+          if (passwordRecoveryAttempt.current !== attempt) return true;
 
-      if (result.error || !result.data.session) {
-        setPasswordRecoveryState({
-          error: result.error ?? new Error('Die Recovery-Session fehlt.'),
-          hasCheckedLink: true,
-          status: 'error',
-        });
-        return true;
-      }
+          let status: PasswordRecoveryStatus = 'error';
+          if (recoveryLink.kind !== 'error') {
+            try {
+              const { data, error } =
+                recoveryLink.kind === 'implicit'
+                  ? await supabase.auth.setSession({
+                      access_token: recoveryLink.accessToken,
+                      refresh_token: recoveryLink.refreshToken,
+                    })
+                  : recoveryLink.kind === 'pkce'
+                    ? await supabase.auth.exchangeCodeForSession(
+                        recoveryLink.code,
+                        recoveryLink.flowId ? { flowId: recoveryLink.flowId } : undefined,
+                      )
+                    : await supabase.auth.verifyOtp({
+                        token_hash: recoveryLink.tokenHash,
+                        type: 'recovery',
+                      });
 
-      applySession(result.data.session);
-      setPasswordRecoveryState({
-        error: null,
-        hasCheckedLink: true,
-        status: 'ready',
-      });
-      return true;
+              if (passwordRecoveryAttempt.current !== attempt) return true;
+
+              if (!error && data.session) {
+                applySession(data.session);
+                status = 'ready';
+              } else if (error && (
+                isAuthRetryableFetchError(error) ||
+                error.status === 429 ||
+                (error.status ?? 0) >= 500 ||
+                (!error.status && getSupabaseReadFailureKind(error) !== 'server')
+              )) {
+                status = 'retryable';
+              }
+            } catch {
+              status = 'retryable';
+            }
+          }
+
+          if (passwordRecoveryAttempt.current === attempt) {
+            attempt.retryUrl = status === 'retryable' ? url : null;
+            setPasswordRecoveryState({ hasCheckedLink: true, status });
+          }
+          return true;
+        }),
+      };
+
+      passwordRecoveryAttempt.current = attempt;
+      setPasswordRecoveryState({ hasCheckedLink: true, status: 'processing' });
+      return attempt.result;
     },
     [applySession],
   );
+
+  const retryPasswordRecovery = useCallback(async () => {
+    const url = passwordRecoveryAttempt.current?.retryUrl;
+    return url ? handlePasswordRecoveryUrl(url, true) : false;
+  }, [handlePasswordRecoveryUrl]);
 
   useEffect(() => {
     let isMounted = true;
@@ -305,17 +338,10 @@ export function AuthProvider({ children }: PropsWithChildren) {
         hasReceivedAuthEvent = true;
         applySession(nextSession);
 
-        if (event === 'PASSWORD_RECOVERY') {
-          setPasswordRecoveryState({
-            error: nextSession ? null : new Error('Die Recovery-Session fehlt.'),
-            hasCheckedLink: true,
-            status: nextSession ? 'ready' : 'error',
-          });
-        } else if (event === 'SIGNED_OUT') {
-          setPasswordRecoveryState({
-            ...initialPasswordRecoveryState,
-            hasCheckedLink: true,
-          });
+        if (event === 'SIGNED_OUT') {
+          setPasswordRecoveryState((current) =>
+            current.status === 'ready' ? { hasCheckedLink: true, status: 'idle' } : current,
+          );
         }
 
         setIsSessionLoading(Boolean(pendingSessionCleanup.current));
@@ -391,7 +417,10 @@ export function AuthProvider({ children }: PropsWithChildren) {
           return;
         }
 
-        const handled = url ? await handlePasswordRecoveryUrl(url) : false;
+        // A recovery link already received from the listener is newer than the launch URL.
+        const handled = url && !passwordRecoveryAttempt.current
+          ? await handlePasswordRecoveryUrl(url)
+          : false;
 
         if (isMounted && !handled) {
           setPasswordRecoveryState((current) => ({
@@ -402,11 +431,9 @@ export function AuthProvider({ children }: PropsWithChildren) {
       })
       .catch(() => {
         if (isMounted) {
-          setPasswordRecoveryState({
-            error: new Error('Der Recovery-Link konnte nicht gelesen werden.'),
-            hasCheckedLink: true,
-            status: 'error',
-          });
+          setPasswordRecoveryState((current) =>
+            current.hasCheckedLink ? current : { hasCheckedLink: true, status: 'error' },
+          );
         }
       });
 
@@ -469,7 +496,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
       const { data, error } = await withSupabaseReadTimeout((signal) =>
         supabase
           .from('profiles')
-          .select('id, user_id, display_name, member_type, party_size, luggage_count, sim_card_count, family_id, role, is_sick, is_battery_empty, created_at, updated_at')
+          .select(profileColumns)
           .eq('user_id', userId)
           .abortSignal(signal)
           .maybeSingle(),
@@ -636,6 +663,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
       simCardCount: number,
       familyMembers?: RegistrationFamilyMemberInput[],
       birthDate?: string,
+      carryOnCount?: number,
     ) => {
       await pendingSessionCleanup.current?.catch(() => undefined);
       const { data, error } = await supabase.auth.signUp({
@@ -653,6 +681,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
             sim_card_count: simCardCount,
             ...(familyMembers ? { family_members: familyMembers } : {}),
             ...(birthDate ? { birth_date: birthDate } : {}),
+            ...(carryOnCount !== undefined ? { carry_on_count: carryOnCount } : {}),
           },
         },
       });
@@ -799,8 +828,10 @@ export function AuthProvider({ children }: PropsWithChildren) {
     return { code: null, error: null };
   }, [applySession, session]);
 
-  const updatePartySize = useCallback(
-    async (partySize: number) => {
+  const updateProfileCounts = useCallback(
+    async (counts: Partial<Pick<UserProfile,
+      'party_size' | 'luggage_count' | 'carry_on_count' | 'sim_card_count'
+    >>) => {
       const userId = session?.user.id;
 
       if (!userId) {
@@ -809,9 +840,9 @@ export function AuthProvider({ children }: PropsWithChildren) {
 
       const { data, error } = await supabase
         .from('profiles')
-        .update({ party_size: partySize })
+        .update(counts)
         .eq('user_id', userId)
-        .select('id, user_id, display_name, member_type, party_size, luggage_count, sim_card_count, family_id, role, is_sick, is_battery_empty, created_at, updated_at')
+        .select(profileColumns)
         .single();
 
       if (!error && sessionUserIdRef.current === userId) {
@@ -826,64 +857,26 @@ export function AuthProvider({ children }: PropsWithChildren) {
       return { error };
     },
     [session, updateProfileSyncState],
+  );
+
+  const updatePartySize = useCallback(
+    (partySize: number) => updateProfileCounts({ party_size: partySize }),
+    [updateProfileCounts],
   );
 
   const updateLuggageCount = useCallback(
-    async (luggageCount: number) => {
-      const userId = session?.user.id;
+    (luggageCount: number) => updateProfileCounts({ luggage_count: luggageCount }),
+    [updateProfileCounts],
+  );
 
-      if (!userId) {
-        throw new Error('Für die Änderung ist eine Anmeldung erforderlich.');
-      }
-
-      const { data, error } = await supabase
-        .from('profiles')
-        .update({ luggage_count: luggageCount })
-        .eq('user_id', userId)
-        .select('id, user_id, display_name, member_type, party_size, luggage_count, sim_card_count, family_id, role, is_sick, is_battery_empty, created_at, updated_at')
-        .single();
-
-      if (!error && sessionUserIdRef.current === userId) {
-        profileRequestSequence.current += 1;
-        updateProfileSyncState((current) =>
-          current.userId === userId
-            ? { error: null, profile: data, status: 'ready', userId }
-            : current,
-        );
-      }
-
-      return { error };
-    },
-    [session, updateProfileSyncState],
+  const updateCarryOnCount = useCallback(
+    (carryOnCount: number) => updateProfileCounts({ carry_on_count: carryOnCount }),
+    [updateProfileCounts],
   );
 
   const updateSimCardCount = useCallback(
-    async (simCardCount: number) => {
-      const userId = session?.user.id;
-
-      if (!userId) {
-        throw new Error('Für die Änderung ist eine Anmeldung erforderlich.');
-      }
-
-      const { data, error } = await supabase
-        .from('profiles')
-        .update({ sim_card_count: simCardCount })
-        .eq('user_id', userId)
-        .select('id, user_id, display_name, member_type, party_size, luggage_count, sim_card_count, family_id, role, is_sick, is_battery_empty, created_at, updated_at')
-        .single();
-
-      if (!error && sessionUserIdRef.current === userId) {
-        profileRequestSequence.current += 1;
-        updateProfileSyncState((current) =>
-          current.userId === userId
-            ? { error: null, profile: data, status: 'ready', userId }
-            : current,
-        );
-      }
-
-      return { error };
-    },
-    [session, updateProfileSyncState],
+    (simCardCount: number) => updateProfileCounts({ sim_card_count: simCardCount }),
+    [updateProfileCounts],
   );
 
   const currentProfile =
@@ -918,14 +911,15 @@ export function AuthProvider({ children }: PropsWithChildren) {
       isRefreshing,
       profile: currentProfile,
       profileRefreshError,
-      passwordRecoveryError: passwordRecoveryState.error,
       passwordRecoveryStatus: passwordRecoveryState.status,
       refreshProfile,
       requestPasswordReset,
+      retryPasswordRecovery,
       session,
       signIn,
       signOut,
       signUp,
+      updateCarryOnCount,
       updateLuggageCount,
       updateSimCardCount,
       user: session?.user ?? null,
@@ -945,10 +939,12 @@ export function AuthProvider({ children }: PropsWithChildren) {
       passwordRecoveryState,
       refreshProfile,
       requestPasswordReset,
+      retryPasswordRecovery,
       session,
       signIn,
       signOut,
       signUp,
+      updateCarryOnCount,
       updateLuggageCount,
       updateSimCardCount,
       updatePartySize,

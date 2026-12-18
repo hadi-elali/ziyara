@@ -2,7 +2,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(32);
+select plan(41);
 
 select has_table(
   'public',
@@ -57,7 +57,7 @@ values
   (
     '71000000-0000-0000-0000-000000000002',
     'family-user-one@example.invalid',
-    '{"display_name":"Family User One","luggage_count":3}'::jsonb
+    '{"display_name":"Family User One","party_size":4,"luggage_count":3,"carry_on_count":0}'::jsonb
   ),
   (
     '71000000-0000-0000-0000-000000000003',
@@ -67,7 +67,7 @@ values
   (
     '71000000-0000-0000-0000-000000000004',
     'family-user-three@example.invalid',
-    '{"display_name":"Family User Three","luggage_count":99}'::jsonb
+    '{"display_name":"Family User Three","party_size":3,"luggage_count":99}'::jsonb
   );
 
 update public.profiles
@@ -98,8 +98,28 @@ select is(
     from public.profiles
     where user_id = '71000000-0000-0000-0000-000000000004'
   ),
-  50::bigint,
-  'registration metadata is clamped to the server-side suitcase limit'
+  3::bigint,
+  'legacy signup metadata is clamped to the party size'
+);
+select is(
+  (select carry_on_count from public.profiles where user_id = '71000000-0000-0000-0000-000000000002'),
+  0::bigint,
+  'signup preserves an explicit zero pieces of hand luggage'
+);
+select is(
+  (select carry_on_count from public.profiles where user_id = '71000000-0000-0000-0000-000000000004'),
+  3::bigint,
+  'older signup clients default to one piece of hand luggage per traveller'
+);
+select throws_ok(
+  $$
+    insert into auth.users (id, email, raw_user_meta_data)
+    values ('71000000-0000-0000-0000-000000000005', 'excess-bags@example.invalid',
+      '{"display_name":"Too Many Bags","party_size":2,"carry_on_count":3}'::jsonb)
+  $$,
+  '23514',
+  null,
+  'signup cannot exceed the hand luggage limit'
 );
 
 select set_config('request.jwt.claim.sub', '71000000-0000-0000-0000-000000000002', true);
@@ -145,6 +165,38 @@ select is(
   ),
   4::bigint,
   'the own suitcase update is stored'
+);
+select throws_ok(
+  $$ update public.profiles set luggage_count = 5 where user_id = auth.uid() $$,
+  '23514', null, 'the suitcase cap also applies to direct writes'
+);
+select throws_ok(
+  $$ update public.profiles set carry_on_count = 5 where user_id = auth.uid() $$,
+  '23514', null, 'the hand luggage cap also applies to direct writes'
+);
+select lives_ok(
+  $$ update public.profiles set carry_on_count = 4 where user_id = auth.uid() $$,
+  'a user can update their own hand luggage count'
+);
+select results_eq(
+  $$
+    update public.profiles
+    set party_size = 3
+    where user_id = auth.uid()
+    returning luggage_count, carry_on_count
+  $$,
+  $$ values (3::bigint, 3::bigint) $$,
+  'reducing the party size reduces both luggage counts when necessary'
+);
+select results_eq(
+  $$ update public.profiles set carry_on_count = 1
+     where user_id = '71000000-0000-0000-0000-000000000003' returning user_id $$,
+  $$ select null::uuid where false $$,
+  'a user cannot change another account hand luggage count'
+);
+select ok(
+  not has_column_privilege('anon', 'public.profiles', 'carry_on_count', 'update'),
+  'anonymous callers cannot change hand luggage counts'
 );
 select results_eq(
   $$
@@ -207,18 +259,19 @@ select is(
 );
 select results_eq(
   $$
-    select listed.user_id, listed.luggage_count, listed.family_name
+    select listed.user_id, listed.luggage_count, listed.carry_on_count, listed.family_name
     from public.admin_list_users() as listed
     where listed.user_id = '71000000-0000-0000-0000-000000000002'
   $$,
   $$
     values (
       '71000000-0000-0000-0000-000000000002'::uuid,
-      4::bigint,
+      3::bigint,
+      3::bigint,
       'Familie Alpha'::text
     )
   $$,
-  'the minimal admin user list exposes suitcase count and family assignment'
+  'the minimal admin user list exposes suitcase count, hand luggage and family assignment'
 );
 select results_eq(
   $$ select name from public.admin_list_account_families() $$,

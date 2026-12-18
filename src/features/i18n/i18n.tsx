@@ -296,7 +296,7 @@ const dictionaries: Record<Language, Record<string, string>> = {
     "account.title": "Kontodaten ändern",
     "account.validation.currentPassword": "Gib dein aktuelles Passwort ein.",
     "account.partySizeBody":
-      "Passe an, wie viele Personen dieses Konto vertritt. Zähle nur Angehörige ohne eigenes Telefon mit; Personen mit eigenem Telefon erstellen ein eigenes Konto.",
+      "Passe an, wie viele Personen dieses Konto vertritt. Zähle nur Angehörige ohne eigenes Telefon mit; Personen mit eigenem Telefon erstellen ein eigenes Konto. Wird die Personenzahl kleiner, werden zu hohe Gepäckzahlen automatisch angepasst.",
     "account.partySizeError":
       "Die Personenzahl konnte nicht gespeichert werden. Versuche es erneut.",
     "account.partySizeSave": "Personenzahl speichern",
@@ -309,6 +309,10 @@ const dictionaries: Record<Language, Record<string, string>> = {
     "account.luggageSave": "Kofferanzahl speichern",
     "account.luggageSuccess": "Die Kofferanzahl wurde gespeichert.",
     "account.luggageTitle": "Koffer",
+    "account.carryOnTitle": "Handgepäck",
+    "account.carryOnSave": "Handgepäckanzahl speichern",
+    "account.carryOnSuccess": "Die Handgepäckanzahl wurde gespeichert.",
+    "account.carryOnError": "Die Handgepäckanzahl konnte nicht gespeichert werden. Versuche es erneut.",
     "account.simCardBody":
       "Gib an, wie viele SIM-Karten du für alle Personen brauchst, die dieses Konto vertritt.",
     "account.simCardError":
@@ -449,14 +453,16 @@ const dictionaries: Record<Language, Record<string, string>> = {
       "Mindestens {minimum}, höchstens {maximum} Personen.",
     "family.validation.partySize": "Gib eine gültige Personenzahl ein.",
     "luggage.count": "Anzahl der Koffer",
-    "luggage.countBody":
-      "Zähle alle Koffer der Personen, die dieses Konto vertritt. Handgepäck nicht mitzählen.",
     "luggage.countLimit": "Mindestens {minimum}, höchstens {maximum} Koffer.",
     "luggage.decrease": "Kofferanzahl verringern",
     "luggage.increase": "Kofferanzahl erhöhen",
     "luggage.registrationNotice":
       "Pro Person sind höchstens ein Koffer und ein Handgepäckstück erlaubt.",
-    "luggage.validation.count": "Gib eine gültige Kofferanzahl ein.",
+    "luggage.validation.count": "Gib eine gültige Gepäckanzahl ein.",
+    "carryOn.count": "Anzahl der Handgepäckstücke",
+    "carryOn.countLimit": "Handgepäckstücke: {minimum} bis {maximum}.",
+    "carryOn.decrease": "Handgepäckanzahl verringern",
+    "carryOn.increase": "Handgepäckanzahl erhöhen",
     "simCards.count": "Anzahl der SIM-Karten",
     "simCards.countBody":
       "Zähle alle SIM-Karten, die für die von diesem Konto vertretenen Personen benötigt werden.",
@@ -1157,6 +1163,7 @@ const dictionaries: Record<Language, Record<string, string>> = {
     "admin.profileId": "Profil-ID: {id}",
     "admin.partySize": "Vertretene Personen: {count}",
     "admin.luggageCount": "Koffer: {count}",
+    "admin.carryOnCount": "Handgepäck: {count}",
     "admin.simCardCount": "Benötigte SIM-Karten: {count}",
     "admin.accountFamily": "Familie: {name}",
     "admin.accountFamilyUnassigned": "Familie: nicht zugeordnet",
@@ -1168,6 +1175,7 @@ const dictionaries: Record<Language, Record<string, string>> = {
     "admin.unknownMemberTypeCount": "Geschlecht nicht angegeben: {count}",
     "admin.familyCount": "Angelegte Familien: {count}",
     "admin.totalLuggageCount": "Koffer insgesamt: {count}",
+    "admin.totalCarryOnCount": "Handgepäckstücke insgesamt: {count}",
     "admin.totalSimCardCount": "Benötigte SIM-Karten insgesamt: {count}",
     "admin.memberTypeCountHint":
       "Brüder und Schwestern zählen registrierte Konten; weitere vertretene Angehörige sind darin nicht nach Geschlecht aufgeschlüsselt.",
@@ -1379,6 +1387,10 @@ const dictionaries: Record<Language, Record<string, string>> = {
       "Das Passwort wurde geändert und alle lokalen Anmeldedaten wurden entfernt.",
     "recovery.resetSuccessTitle": "Passwort geändert",
     "recovery.resetTitle": "Neues Passwort festlegen",
+    "recovery.retryBody":
+      "Prüfe deine Internetverbindung und versuche es erneut.",
+    "recovery.retryLink": "Erneut versuchen",
+    "recovery.retryTitle": "Link konnte gerade nicht geprüft werden",
     "recovery.savePassword": "Neues Passwort speichern",
     "recovery.sendLink": "Recovery-Link senden",
     "about.build":
@@ -1469,7 +1481,6 @@ const dictionaries: Record<Language, Record<string, string>> = {
     "labels.contentType.surah": "Sure",
     "labels.contentType.ziyarah": "Ziyarah",
     "labels.readerText": "Lesetext",
-    "labels.searchFilter.acts": "Handlungen",
     "labels.searchFilter.all": "Alle",
     "labels.searchFilter.content": "Inhalte",
     "labels.searchFilter.places": "Orte",
@@ -1575,7 +1586,7 @@ const dictionaries: Record<Language, Record<string, string>> = {
     "search.placeholder": "Karbala, Ziyarah, Najaf suchen...",
     "search.resultCount.many": "{count} Ergebnisse",
     "search.resultCount.one": "{count} Ergebnis",
-    "search.searchA11y": "Orte, Städte, Duas, Ziyarat und Handlungen suchen",
+    "search.searchA11y": "Orte, Städte, Duas und Ziyarat suchen",
     "search.title": "Suche",
     "settings.activeMode": "Aktiver Modus: {mode}.",
     "settings.account": "Konto",
@@ -1885,7 +1896,7 @@ const dictionaries: Record<Language, Record<string, string>> = {
     "account.title": "Change account details",
     "account.validation.currentPassword": "Enter your current password.",
     "account.partySizeBody":
-      "Change how many people this account represents. Include only relatives without their own phone; people with their own phone create a separate account.",
+      "Change how many people this account represents. Include only relatives without their own phone; people with their own phone create a separate account. Reducing the number of people also reduces any luggage counts above the new limit.",
     "account.partySizeError":
       "The number of people could not be saved. Try again.",
     "account.partySizeSave": "Save number of people",
@@ -1897,6 +1908,10 @@ const dictionaries: Record<Language, Record<string, string>> = {
     "account.luggageSave": "Save suitcase count",
     "account.luggageSuccess": "The suitcase count has been saved.",
     "account.luggageTitle": "Suitcases",
+    "account.carryOnTitle": "Hand luggage",
+    "account.carryOnSave": "Save hand luggage count",
+    "account.carryOnSuccess": "The hand luggage count has been saved.",
+    "account.carryOnError": "The hand luggage count could not be saved. Try again.",
     "account.simCardBody":
       "Enter how many SIM cards are needed for everyone represented by this account.",
     "account.simCardError": "The SIM-card count could not be saved. Try again.",
@@ -2031,14 +2046,16 @@ const dictionaries: Record<Language, Record<string, string>> = {
     "family.partySizeLimit": "Minimum {minimum}, maximum {maximum} people.",
     "family.validation.partySize": "Enter a valid number of people.",
     "luggage.count": "Number of suitcases",
-    "luggage.countBody":
-      "Count all suitcases for the people represented by this account. Do not include hand luggage.",
     "luggage.countLimit": "Minimum {minimum}, maximum {maximum} suitcases.",
     "luggage.decrease": "Decrease suitcase count",
     "luggage.increase": "Increase suitcase count",
     "luggage.registrationNotice":
       "Each person may bring up to one suitcase and one piece of hand luggage.",
-    "luggage.validation.count": "Enter a valid suitcase count.",
+    "luggage.validation.count": "Enter a valid luggage count.",
+    "carryOn.count": "Pieces of hand luggage",
+    "carryOn.countLimit": "Pieces of hand luggage: {minimum} to {maximum}.",
+    "carryOn.decrease": "Decrease hand luggage count",
+    "carryOn.increase": "Increase hand luggage count",
     "simCards.count": "Number of SIM cards",
     "simCards.countBody":
       "Count all SIM cards needed for the people represented by this account.",
@@ -2720,6 +2737,7 @@ const dictionaries: Record<Language, Record<string, string>> = {
     "admin.profileId": "Profile ID: {id}",
     "admin.partySize": "People represented: {count}",
     "admin.luggageCount": "Suitcases: {count}",
+    "admin.carryOnCount": "Hand luggage: {count}",
     "admin.simCardCount": "SIM cards needed: {count}",
     "admin.accountFamily": "Family: {name}",
     "admin.accountFamilyUnassigned": "Family: unassigned",
@@ -2731,6 +2749,7 @@ const dictionaries: Record<Language, Record<string, string>> = {
     "admin.unknownMemberTypeCount": "Gender not specified: {count}",
     "admin.familyCount": "Families created: {count}",
     "admin.totalLuggageCount": "Total suitcases: {count}",
+    "admin.totalCarryOnCount": "Total pieces of hand luggage: {count}",
     "admin.totalSimCardCount": "Total SIM cards needed: {count}",
     "admin.memberTypeCountHint":
       "Brother and sister totals count registered accounts; additional represented relatives are not broken down by gender.",
@@ -2938,6 +2957,10 @@ const dictionaries: Record<Language, Record<string, string>> = {
       "The password was changed and all local sign-in data was removed.",
     "recovery.resetSuccessTitle": "Password changed",
     "recovery.resetTitle": "Set a new password",
+    "recovery.retryBody":
+      "Check your internet connection and try again.",
+    "recovery.retryLink": "Try again",
+    "recovery.retryTitle": "Couldn’t check the link",
     "recovery.savePassword": "Save new password",
     "recovery.sendLink": "Send recovery link",
     "about.build":
@@ -3025,7 +3048,6 @@ const dictionaries: Record<Language, Record<string, string>> = {
     "labels.contentType.surah": "Surah",
     "labels.contentType.ziyarah": "Ziyarah",
     "labels.readerText": "Reading text",
-    "labels.searchFilter.acts": "Acts",
     "labels.searchFilter.all": "All",
     "labels.searchFilter.content": "Content",
     "labels.searchFilter.places": "Places",
@@ -3130,7 +3152,7 @@ const dictionaries: Record<Language, Record<string, string>> = {
     "search.placeholder": "Search Karbala, Ziyarah, Najaf...",
     "search.resultCount.many": "{count} results",
     "search.resultCount.one": "{count} result",
-    "search.searchA11y": "Search places, cities, duas, Ziyarat, and acts",
+    "search.searchA11y": "Search places, cities, duas, and Ziyarat",
     "search.title": "Search",
     "settings.activeMode": "Active mode: {mode}.",
     "settings.account": "Account",
@@ -3434,7 +3456,7 @@ const dictionaries: Record<Language, Record<string, string>> = {
     "account.title": "تغيير بيانات الحساب",
     "account.validation.currentPassword": "أدخل كلمة المرور الحالية.",
     "account.partySizeBody":
-      "غيّر عدد الأشخاص الذين يمثلهم هذا الحساب. أضف فقط الأقارب الذين ليس لديهم هاتف خاص؛ ومن لديه هاتف خاص ينشئ حساباً منفصلاً.",
+      "غيّر عدد الأشخاص الذين يمثلهم هذا الحساب. أضف فقط الأقارب الذين ليس لديهم هاتف خاص؛ ومن لديه هاتف خاص ينشئ حساباً منفصلاً. عند تقليل عدد الأشخاص، تُخفَّض كميات الأمتعة التي تتجاوز الحد الجديد تلقائياً.",
     "account.partySizeError": "تعذر حفظ عدد الأشخاص. حاول مرة أخرى.",
     "account.partySizeSave": "حفظ عدد الأشخاص",
     "account.partySizeSuccess": "تم حفظ عدد الأشخاص.",
@@ -3445,6 +3467,10 @@ const dictionaries: Record<Language, Record<string, string>> = {
     "account.luggageSave": "حفظ عدد الحقائب",
     "account.luggageSuccess": "تم حفظ عدد الحقائب.",
     "account.luggageTitle": "الحقائب",
+    "account.carryOnTitle": "حقائب اليد",
+    "account.carryOnSave": "حفظ عدد حقائب اليد",
+    "account.carryOnSuccess": "تم حفظ عدد حقائب اليد.",
+    "account.carryOnError": "تعذر حفظ عدد حقائب اليد. حاول مرة أخرى.",
     "account.simCardBody":
       "أدخل عدد شرائح الاتصال المطلوبة لجميع الأشخاص الذين يمثلهم هذا الحساب.",
     "account.simCardError": "تعذر حفظ عدد شرائح الاتصال. حاول مرة أخرى.",
@@ -3577,14 +3603,16 @@ const dictionaries: Record<Language, Record<string, string>> = {
       "الحد الأدنى {minimum} والحد الأقصى {maximum} شخصاً.",
     "family.validation.partySize": "أدخل عدداً صحيحاً للأشخاص.",
     "luggage.count": "عدد الحقائب",
-    "luggage.countBody":
-      "احسب جميع حقائب الأشخاص الذين يمثلهم هذا الحساب، من دون حقائب اليد.",
     "luggage.countLimit": "الحد الأدنى {minimum} والحد الأقصى {maximum} حقيبة.",
     "luggage.decrease": "تقليل عدد الحقائب",
     "luggage.increase": "زيادة عدد الحقائب",
     "luggage.registrationNotice":
       "يُسمح لكل شخص بحقيبة سفر واحدة وقطعة واحدة من الأمتعة اليدوية كحد أقصى.",
-    "luggage.validation.count": "أدخل عدداً صحيحاً للحقائب.",
+    "luggage.validation.count": "أدخل عدداً صحيحاً لقطع الأمتعة.",
+    "carryOn.count": "عدد حقائب اليد",
+    "carryOn.countLimit": "عدد حقائب اليد: من {minimum} إلى {maximum}.",
+    "carryOn.decrease": "تقليل عدد حقائب اليد",
+    "carryOn.increase": "زيادة عدد حقائب اليد",
     "simCards.count": "عدد شرائح الاتصال",
     "simCards.countBody":
       "احسب جميع شرائح الاتصال المطلوبة للأشخاص الذين يمثلهم هذا الحساب.",
@@ -4239,6 +4267,7 @@ const dictionaries: Record<Language, Record<string, string>> = {
     "admin.profileId": "معرف الملف: {id}",
     "admin.partySize": "عدد الأشخاص الممثلين: {count}",
     "admin.luggageCount": "الحقائب: {count}",
+    "admin.carryOnCount": "حقائب اليد: {count}",
     "admin.simCardCount": "شرائح الاتصال المطلوبة: {count}",
     "admin.accountFamily": "العائلة: {name}",
     "admin.accountFamilyUnassigned": "العائلة: غير محددة",
@@ -4250,6 +4279,7 @@ const dictionaries: Record<Language, Record<string, string>> = {
     "admin.unknownMemberTypeCount": "الجنس غير محدد: {count}",
     "admin.familyCount": "العائلات المنشأة: {count}",
     "admin.totalLuggageCount": "إجمالي الحقائب: {count}",
+    "admin.totalCarryOnCount": "إجمالي حقائب اليد: {count}",
     "admin.totalSimCardCount": "إجمالي شرائح الاتصال المطلوبة: {count}",
     "admin.memberTypeCountHint":
       "يحسب عدد الإخوة والأخوات الحسابات المسجلة فقط؛ ولا يُفصل الأقارب الآخرون الذين يمثلهم الحساب حسب الجنس.",
@@ -4449,6 +4479,10 @@ const dictionaries: Record<Language, Record<string, string>> = {
       "تم تغيير كلمة المرور وإزالة جميع بيانات تسجيل الدخول المحلية.",
     "recovery.resetSuccessTitle": "تم تغيير كلمة المرور",
     "recovery.resetTitle": "تعيين كلمة مرور جديدة",
+    "recovery.retryBody":
+      "تحقّق من اتصالك بالإنترنت وحاول مرة أخرى.",
+    "recovery.retryLink": "حاول مرة أخرى",
+    "recovery.retryTitle": "تعذّر التحقق من الرابط الآن",
     "recovery.savePassword": "حفظ كلمة المرور الجديدة",
     "recovery.sendLink": "إرسال رابط الاسترداد",
     "about.build":
@@ -4535,7 +4569,6 @@ const dictionaries: Record<Language, Record<string, string>> = {
     "labels.contentType.surah": "سورة",
     "labels.contentType.ziyarah": "زيارة",
     "labels.readerText": "نص للقراءة",
-    "labels.searchFilter.acts": "الأعمال",
     "labels.searchFilter.all": "الكل",
     "labels.searchFilter.content": "المحتوى",
     "labels.searchFilter.places": "الأماكن",
@@ -4639,7 +4672,7 @@ const dictionaries: Record<Language, Record<string, string>> = {
     "search.placeholder": "ابحث عن كربلاء أو زيارة أو النجف...",
     "search.resultCount.many": "{count} نتائج",
     "search.resultCount.one": "نتيجة واحدة",
-    "search.searchA11y": "البحث عن الأماكن والمدن والأدعية والزيارات والأعمال",
+    "search.searchA11y": "البحث عن الأماكن والمدن والأدعية والزيارات",
     "search.title": "بحث",
     "settings.activeMode": "الوضع النشط: {mode}.",
     "settings.account": "الحساب",

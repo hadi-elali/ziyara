@@ -1,4 +1,5 @@
 import { afterEach, beforeAll, beforeEach, expect, it, jest } from '@jest/globals';
+import { router } from 'expo-router';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { Alert, TextInput } from 'react-native';
 
@@ -14,6 +15,7 @@ jest.mock('@/features/reader/reader-catalog', () => ({
 }));
 
 let mockAdditionalPlaces: Place[] = [];
+let mockSectionEditingEnabled: boolean;
 
 const mockList = jest.fn<() => Promise<unknown[]>>();
 const mockRead = jest.fn<(id: string) => Promise<ReaderDraft>>();
@@ -29,12 +31,15 @@ jest.mock('@/features/auth/supabase', () => ({ supabase: {} }));
 jest.mock('@/features/places/place-catalog', () => ({ usePlaceCatalog: () => ({
   places: [...jest.requireActual<typeof import('@/data/places')>('@/data/places').allPlaces, ...mockAdditionalPlaces],
 }) }));
-jest.mock('expo-router', () => ({ useNavigation: () => ({ dispatch: jest.fn() }), useFocusEffect: (callback: () => () => void) => {
+jest.mock('expo-router', () => ({ router: { push: jest.fn() }, useNavigation: () => ({ dispatch: jest.fn() }), useFocusEffect: (callback: () => () => void) => {
   const { useEffect } = jest.requireActual<typeof import('react')>('react');
   useEffect(callback, [callback]);
 } }));
 jest.mock('expo-router/react-navigation', () => ({ usePreventRemove: jest.fn() }));
 jest.mock('@/features/auth/auth-context', () => ({ useAuth: () => ({ profile: { role: 'admin' } }) }));
+jest.mock('./reader-section-editing', () => ({
+  useReaderSectionEditing: () => ({ enabled: mockSectionEditingEnabled, loaded: true }),
+}));
 jest.mock('react-native-enriched-markdown', () => jest.requireActual('react-native-enriched-markdown/jest'));
 jest.mock('@/features/i18n/i18n', () => ({ useI18n: () => ({ language: 'de', isRTL: false,
   t: (key: string, params?: { number?: number }) => key === 'contentImport.editBlockNumber' ? `${key}.${params?.number}` : key,
@@ -53,6 +58,7 @@ let alertSpy: { mockRestore: () => void };
 beforeAll(() => { actGlobal.IS_REACT_ACT_ENVIRONMENT = true; });
 beforeEach(() => {
   mockAdditionalPlaces = [];
+  mockSectionEditingEnabled = true;
   jest.clearAllMocks(); mockList.mockResolvedValue([]);
   mockRead.mockReset();
   mockDelete.mockReset().mockResolvedValue(undefined);
@@ -115,11 +121,11 @@ it('publishes a complete text without a source title or review switches', async 
   expect(labels).not.toContain('contentImport.sourceTitle');
   expect(labels).not.toContain('contentImport.notes');
   expect(labels).not.toContain('contentImport.german');
-  expect(labels).toContain('contentImport.sourceUrl');
+  expect(labels).toContain('contentImport.sourceUrls');
   expect(renderer.root.findAllByType(Button).some((node) => node.props.label === 'contentImport.cancel')).toBe(false);
   expect(button('contentImport.publish').props.disabled).toBe(false);
   await tap('contentImport.publish');
-  expect(mockSave).toHaveBeenCalledWith(expect.objectContaining({ sourceTitle: '', sourceUrl: '' }), true);
+  expect(mockSave).toHaveBeenCalledWith(expect.objectContaining({ sourceTitle: '', sourceUrls: '' }), true);
 });
 
 it('allows assigning a reader to a newly created shrine in a new city', async () => {
@@ -246,6 +252,68 @@ it('opens a published Dua directly, edits and removes sections, and publishes th
   expect(mockSave.mock.calls[1][0].updatedAt).toBe('2026-11-13T12:00:00Z');
 });
 
+it('opens any text at section one from the admin list when section editing is enabled', async () => {
+  const rows = [
+    { id: 'existing-draft', title: 'Synthetic draft', is_published: false },
+    { id: 'published-reader', title: 'Synthetic reader', is_published: true },
+  ];
+  mockList.mockResolvedValue(rows);
+  await act(async () => { renderer = create(<AdminContentImportPanel />); });
+  const actions = renderer.root.findAllByType(Button).filter((node) => node.props.label === 'contentImport.edit');
+  expect(actions).toHaveLength(rows.length);
+  for (const [index, row] of rows.entries()) {
+    await act(async () => actions[index].props.onPress());
+    expect(router.push).toHaveBeenLastCalledWith({
+      pathname: '/admin/[section]', params: { section: 'content', contentId: row.id, block: '1' },
+    });
+  }
+});
+
+it('publishes source-only edits from the reader overview with section editing turned off', async () => {
+  mockSectionEditingEnabled = false;
+  const draft: ReaderDraft = {
+    ...newReaderDraft(), title: 'Synthetic reader', placeIds: ['place-imam-hussain'],
+    updatedAt: '2026-11-12T12:00:00Z', wasPublished: true,
+    paragraphs: [{ arabic: '', transliteration: '', translation_de: 'Beispiel' }],
+    sourceUrls: 'https://example.invalid/source',
+  };
+  mockRead.mockResolvedValue(draft);
+  await act(async () => { renderer = create(<AdminContentImportPanel contentId={draft.id} />); });
+  const sourceUrls = `${draft.sourceUrls}\nhttps://example.invalid/another-source`;
+  await input('contentImport.sourceUrls', sourceUrls);
+  await tap('contentImport.publishChanges');
+  expect(mockSave).toHaveBeenCalledWith({ ...draft, sourceUrls }, true);
+  expect(mockRefreshCatalog).toHaveBeenCalledTimes(1);
+});
+
+it.each([false, true])('starts at section one and saves with the current publication status (%s)', async (wasPublished) => {
+  const draft: ReaderDraft = {
+    ...newReaderDraft(), title: 'Synthetic reader', placeIds: ['place-imam-hussain'],
+    updatedAt: '2026-11-12T12:00:00Z', wasPublished,
+    paragraphs: [
+      { arabic: '', transliteration: '', translation_de: 'Erster Abschnitt' },
+      { arabic: '', transliteration: '', translation_de: 'Zweiter Abschnitt' },
+    ],
+  };
+  mockRead.mockResolvedValue(draft);
+  await act(async () => { renderer = create(<AdminContentImportPanel contentId={draft.id} initialBlock={0} />); });
+
+  const field = (label: string) => renderer.root.findAllByType(TextInput)
+    .find((node) => node.props.accessibilityLabel === label);
+  expect(mockRead).toHaveBeenCalledWith(draft.id);
+  expect(field('contentImport.name')).toBeUndefined();
+  expect(field('contentImport.de')?.props.value).toBe('Erster Abschnitt');
+  expect(button('contentImport.previousBlock').props.disabled).toBe(true);
+  await tap('contentImport.nextBlock');
+  expect(field('contentImport.de')?.props.value).toBe('Zweiter Abschnitt');
+  await input('contentImport.de', 'Überarbeiteter Abschnitt');
+  await tap(wasPublished ? 'contentImport.publishChanges' : 'contentImport.saveDraft');
+  expect(mockSave).toHaveBeenCalledWith({
+    ...draft,
+    paragraphs: [draft.paragraphs[0], { ...draft.paragraphs[1], translation_de: 'Überarbeiteter Abschnitt' }],
+  }, wasPublished);
+});
+
 it('opens a specific section and keeps edits while navigating across page boundaries', async () => {
   const draft: ReaderDraft = {
     ...newReaderDraft(), title: 'Synthetic reader', placeIds: ['place-imam-hussain'],
@@ -359,9 +427,9 @@ it.each([false, true])('creates the first preview automatically when saving (pub
 
 it('opens an empty new form after saving and gives the next text a separate identity', async () => {
   await startNew(false);
-  await input('contentImport.sourceUrl', 'https://example.invalid/source');
+  await input('contentImport.sourceUrls', 'https://example.invalid/source');
   await tap('contentImport.saveDraft');
-  for (const label of ['contentImport.name', 'contentImport.sourceUrl', 'contentImport.raw']) {
+  for (const label of ['contentImport.name', 'contentImport.sourceUrls', 'contentImport.raw']) {
     expect(renderer.root.findAllByType(TextInput).find((node) => node.props.accessibilityLabel === label)!.props.value).toBe('');
   }
   expect(renderer.root.findAllByProps({ accessibilityRole: 'checkbox', accessibilityLabel: 'Schrein von Imam Hussain' })[0].props.accessibilityState.checked).toBe(false);
@@ -373,7 +441,7 @@ it('opens an empty new form after saving and gives the next text a separate iden
   const first = mockSave.mock.calls[0][0];
   const next = mockSave.mock.calls[1][0];
   expect(next.id).not.toBe(first.id);
-  expect(next).toEqual(expect.objectContaining({ title: 'Next text', slug: 'next-text', sourceUrl: '', updatedAt: null, wasPublished: false }));
+  expect(next).toEqual(expect.objectContaining({ title: 'Next text', slug: 'next-text', sourceUrls: '', updatedAt: null, wasPublished: false }));
 });
 
 it('automatically collapses the imported original, keeps it recoverable and saves edited sections while collapsed', async () => {
@@ -446,12 +514,14 @@ it('does not replace preview edits without an explicit choice', async () => {
 });
 
 it('preserves hidden source metadata and legacy originals while editing German in a section', async () => {
+  mockSectionEditingEnabled = false;
   const draft = { ...newReaderDraft(), id: 'saved-text', title: 'Saved text', sourceTitle: 'Source', notes: 'Saved source note', rawGerman: 'Legacy German original', placeIds: ['place-imam-hussain'],
     rawText: 'Original preserved', parsedRaw: 'Original preserved', paragraphs: [{ kind: 'note' as const, arabic: '', transliteration: '', translation_de: 'Saved note', translation_en: 'Saved English note' }],
     updatedAt: '2026-11-13T12:00:00Z', wasPublished: false };
   mockList.mockResolvedValue([{ id: draft.id, title: draft.title }]); mockRead.mockResolvedValue(draft);
   await act(async () => { renderer = create(<AdminContentImportPanel />); });
   await tap('contentImport.edit');
+  expect(router.push).not.toHaveBeenCalled();
   expect(renderer.root.findAllByType(TextInput).find((node) => node.props.accessibilityLabel === 'contentImport.raw')!.props.value).toBe('Original preserved');
   await tap('contentImport.editBlockNumber.1');
   expect(renderer.root.findAllByType(TextInput).find((node) => node.props.accessibilityLabel === 'contentImport.en')!.props.value).toBe('Saved English note');

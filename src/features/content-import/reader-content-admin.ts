@@ -2,13 +2,14 @@ import type { ReligiousContentRecord } from '@/domain/database';
 import type { TextParagraph } from '@/domain/types';
 import { supabase } from '@/features/auth/supabase';
 import { withSupabaseReadTimeout } from '@/features/network/supabase-read';
-import { readReaderParagraphs, religiousContentMetadataColumns } from '@/features/reader/religious-content-mapping';
+import { getReaderSourceUrls, readReaderParagraphs, religiousContentMetadataColumns } from '@/features/reader/religious-content-mapping';
+import { parseReaderSourceUrls } from './reader-draft-validation';
 
 export type ReaderDraft = {
   id: string; slug: string; title: string; notes: string;
   // Preserve stored classifications for schema compatibility, without exposing them in the editor.
   contentType: ReligiousContentRecord['content_type'];
-  placeIds: string[]; sourceTitle: string; sourceUrl: string;
+  placeIds: string[]; sourceTitle: string; sourceUrls: string;
   rawText: string; rawGerman: string; parsedRaw: string;
   translationLanguage: 'de' | 'en';
   paragraphs: TextParagraph[]; unresolved: number[];
@@ -18,7 +19,7 @@ export type ReaderDraft = {
 export function newReaderDraft(): ReaderDraft {
   const id = `reader-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
   return {
-    id, slug: id, title: '', notes: '', contentType: 'ziyarah', placeIds: [], sourceTitle: '', sourceUrl: '',
+    id, slug: id, title: '', notes: '', contentType: 'ziyarah', placeIds: [], sourceTitle: '', sourceUrls: '',
     rawText: '', rawGerman: '', parsedRaw: '', paragraphs: [], unresolved: [], translationLanguage: 'en',
     updatedAt: null, wasPublished: false,
   };
@@ -44,7 +45,9 @@ export async function readReaderDraft(id: string): Promise<ReaderDraft> {
   if (originalError) throw originalError;
   return {
     id: row.id, slug: row.slug, title: row.title, notes: row.notes, contentType: row.content_type,
-    placeIds: row.place_ids ?? [], sourceTitle: row.source_title ?? '', sourceUrl: row.source_url ?? '',
+    placeIds: row.place_ids ?? [],
+    sourceTitle: row.source_title === row.source_url ? '' : row.source_title ?? '',
+    sourceUrls: getReaderSourceUrls(row).join('\n'),
     rawText: original?.raw_text ?? row.body ?? '', parsedRaw: original?.raw_text ?? row.body ?? '',
     rawGerman: original?.raw_german ?? '',
     translationLanguage: row.translation_language ?? 'en',
@@ -54,11 +57,12 @@ export async function readReaderDraft(id: string): Promise<ReaderDraft> {
 }
 
 export async function saveReaderDraft(draft: ReaderDraft, publish: boolean) {
+  const [sourceUrl = '', ...additionalSourceUrls] = parseReaderSourceUrls(draft.sourceUrls);
   const { data, error } = await supabase.rpc('admin_save_reader_content', {
     p_content: {
       id: draft.id, slug: draft.slug.trim(), title: draft.title.trim(), notes: draft.notes,
       content_type: draft.contentType, place_ids: draft.placeIds, source_title: draft.sourceTitle.trim(),
-      source_url: draft.sourceUrl.trim(), publish, unresolved_blocks: draft.unresolved,
+      source_url: sourceUrl, additional_source_urls: additionalSourceUrls, publish, unresolved_blocks: draft.unresolved,
       translation_language: draft.translationLanguage,
     },
     p_paragraphs: draft.paragraphs, p_raw_text: draft.rawText, p_raw_german: draft.rawGerman,

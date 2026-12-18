@@ -4,8 +4,8 @@ import { ThemedText } from '@/components/themed-text';
 import { SymbolIcon } from '@/components/ui/symbol-icon';
 import { Spacing } from '@/constants/theme';
 import {
+  capLuggageDraft,
   getLuggageCount,
-  maximumLuggageCount,
   minimumLuggageCount,
 } from '@/features/auth/luggage-count';
 import { useI18n } from '@/features/i18n/i18n';
@@ -13,53 +13,47 @@ import { useTheme } from '@/hooks/use-theme';
 
 export function LuggageCountField({
   disabled = false,
+  kind = 'luggage',
+  maximum,
   onChange,
   value,
 }: {
   disabled?: boolean;
+  kind?: 'luggage' | 'carryOn';
+  maximum: number;
   onChange: (value: string) => void;
   value: string;
 }) {
   const theme = useTheme();
   const { t } = useI18n();
-  const parsedValue = getLuggageCount(value);
+  const parsedValue = getLuggageCount(value, maximum);
   const displayedValue = parsedValue ?? minimumLuggageCount;
 
   const changeBy = (difference: number) => {
     const nextValue = Math.min(
-      maximumLuggageCount,
+      maximum,
       Math.max(minimumLuggageCount, displayedValue + difference),
     );
     onChange(String(nextValue));
   };
 
   const changeText = (nextValue: string) => {
-    const digits = nextValue.replace(/\D/g, '').slice(0, 2);
-
-    if (!digits) {
-      onChange('');
-      return;
-    }
-
-    onChange(String(Math.min(Number(digits), maximumLuggageCount)));
+    onChange(capLuggageDraft(nextValue.replace(/\D/g, '').slice(0, 2), maximum));
   };
 
   return (
     <View style={styles.field}>
-      <ThemedText type="smallBold">{t('luggage.count')}</ThemedText>
-      <ThemedText type="small" themeColor="textSecondary">
-        {t('luggage.countBody')}
-      </ThemedText>
+      <ThemedText type="smallBold">{t(`${kind}.count`)}</ThemedText>
 
       <View style={styles.controls}>
         <LuggageCountButton
           disabled={disabled || displayedValue <= minimumLuggageCount}
-          label={t('luggage.decrease')}
+          label={t(`${kind}.decrease`)}
           name="minus"
           onPress={() => changeBy(-1)}
         />
         <TextInput
-          accessibilityLabel={t('luggage.count')}
+          accessibilityLabel={t(`${kind}.count`)}
           editable={!disabled}
           inputMode="numeric"
           keyboardType="number-pad"
@@ -82,16 +76,16 @@ export function LuggageCountField({
           value={value}
         />
         <LuggageCountButton
-          disabled={disabled || displayedValue >= maximumLuggageCount}
-          label={t('luggage.increase')}
+          disabled={disabled || displayedValue >= maximum}
+          label={t(`${kind}.increase`)}
           name="plus"
           onPress={() => changeBy(1)}
         />
       </View>
 
       <ThemedText type="small" themeColor="textSecondary">
-        {t('luggage.countLimit', {
-          maximum: maximumLuggageCount,
+        {t(`${kind}.countLimit`, {
+          maximum,
           minimum: minimumLuggageCount,
         })}
       </ThemedText>

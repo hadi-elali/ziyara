@@ -297,9 +297,11 @@ export default function PlaceDetailScreen() {
                     <ThemedText type="heading">{act.title}</ThemedText>
                   </View>
                 </View>
-                <ThemedText type="small" themeColor="textSecondary">
-                  {act.shortInstruction}
-                </ThemedText>
+                {act.type !== "prayer" ? (
+                  <ThemedText type="small" themeColor="textSecondary">
+                    {act.shortInstruction}
+                  </ThemedText>
+                ) : null}
               </Card>
             ))}
           </View>

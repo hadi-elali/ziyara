@@ -4,21 +4,20 @@ import { useCallback, useMemo, useState } from 'react';
 import { ActivityIndicator, FlatList, StyleSheet, View, type ListRenderItemInfo } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { SourceReferenceList } from '@/components/source-reference-list';
+import { SourceUrlLink } from '@/components/source-reference-list';
 import { Button } from '@/components/ui/button';
 import { Screen } from '@/components/ui/screen';
 import { ThemedText } from '@/components/themed-text';
+import { basmalaParagraph } from '@/data/religiousContent';
 import { getSourceReferencesByIds } from '@/data/sourceReferences';
 import { useAuth } from '@/features/auth/auth-context';
+import { useReaderSectionEditing } from '@/features/content-import/reader-section-editing';
 import { useI18n } from '@/features/i18n/i18n';
-import {
-  localizeReligiousContent,
-  localizeSourceReferences,
-} from '@/features/i18n/localizedData';
+import { localizeReligiousContent } from '@/features/i18n/localizedData';
 import { adminReaderEditRoute, singleRouteParam } from '@/features/navigation/routes';
 import { ReaderPreferenceControls } from '@/features/reader/ReaderPreferenceControls';
 import { ReligiousParagraph } from '@/features/reader/SegmentedReligiousText';
-import { formatVisibleParagraphs, isReaderParagraphVisible } from '@/features/reader/religious-content-format';
+import { formatVisibleParagraphs, getReaderBasmala, isReaderParagraphVisible } from '@/features/reader/religious-content-format';
 import { useReligiousContent } from '@/features/reader/religious-content-source';
 import { useReaderScrollPosition } from '@/features/reader/useReaderScrollPosition';
 import { useBookmarks } from '@/features/storage/useBookmarks';
@@ -27,13 +26,14 @@ import { MaxContentWidth, Spacing } from '@/constants/theme';
 import type { TextParagraph } from '@/domain/types';
 import { useTheme } from '@/hooks/use-theme';
 
-type ReaderBlock = { paragraph: TextParagraph; number: number };
+type ReaderBlock = { paragraph: TextParagraph; number: number | null };
 
 export default function ReaderScreen() {
   const params = useLocalSearchParams<{ slug?: string | string[] }>();
   const slug = singleRouteParam(params.slug);
   const { content: rawContent, errorKind, errorMessage, isLoading, refresh } = useReligiousContent(slug);
   const { isAdmin } = useAuth();
+  const { enabled: sectionEditingEnabled } = useReaderSectionEditing();
   const { isBookmarked, toggleBookmark } = useBookmarks();
   const { preferences } = useReaderPreferences();
   const { language, t } = useI18n();
@@ -41,20 +41,31 @@ export default function ReaderScreen() {
   const [showDisplaySettings, setShowDisplaySettings] = useState(false);
   const content = useMemo(() => rawContent ? localizeReligiousContent(rawContent, language) : undefined, [rawContent, language]);
   const editableContentId = isAdmin && content?.isImported ? content.id : undefined;
-  const visibleParagraphs = useMemo(() => (content?.paragraphs ?? []).flatMap((paragraph, index) =>
-    isReaderParagraphVisible(paragraph, preferences) ? [{ paragraph, number: index + 1 }] : []), [content, preferences]);
-  const renderParagraph = useCallback(({ item }: ListRenderItemInfo<ReaderBlock>) => (
+  const readerBlocks = useMemo(() => {
+    const blocks: ReaderBlock[] = (content?.paragraphs ?? []).map((paragraph, index) => ({ paragraph, number: index + 1 }));
+    const basmala = getReaderBasmala(rawContent);
+    if (basmala?.isExisting) {
+      const block = blocks[basmala.index];
+      block.paragraph = { ...block.paragraph, arabic: basmalaParagraph.arabic };
+    } else if (basmala) {
+      blocks.splice(basmala.index, 0, { paragraph: basmalaParagraph, number: null });
+    }
+    return blocks;
+  }, [content, rawContent]);
+  const visibleParagraphs = useMemo(() => readerBlocks.filter(({ paragraph }) =>
+    isReaderParagraphVisible(paragraph, preferences)), [readerBlocks, preferences]);
+  const renderParagraph = useCallback(({ item: { paragraph, number } }: ListRenderItemInfo<ReaderBlock>) => (
     <View style={styles.paragraph}>
-      <ReligiousParagraph paragraph={item.paragraph} preferences={preferences} />
-      {editableContentId ? <Button
+      <ReligiousParagraph paragraph={paragraph} preferences={preferences} />
+      {sectionEditingEnabled && editableContentId && number !== null ? <Button
         icon="edit"
-        label={t('contentImport.editBlockNumber', { number: item.number })}
-        onPress={() => router.push(adminReaderEditRoute(editableContentId, item.number))}
+        label={t('contentImport.editBlockNumber', { number })}
+        onPress={() => router.push(adminReaderEditRoute(editableContentId, number))}
         size="compact"
         variant="ghost"
       /> : null}
     </View>
-  ), [editableContentId, preferences, t]);
+  ), [editableContentId, preferences, sectionEditingEnabled, t]);
   const resumableSlug = content?.type === 'dua' ? undefined : content?.slug;
   const { listRef, onScroll, onScrollEnd, restoreReadingPosition } = useReaderScrollPosition<ReaderBlock>(resumableSlug);
 
@@ -89,13 +100,13 @@ export default function ReaderScreen() {
   }
 
   const bookmarkKey = `content:${content.slug}`;
-  const sources = content.sources ?? localizeSourceReferences(getSourceReferencesByIds(content.sourceReferences), language);
-  const sourceText = sources.map((source) => [source.title, source.url].filter(Boolean).join('\n')).join('\n');
+  const sources = content.sources ?? getSourceReferencesByIds(content.sourceReferences);
+  const sourceUrls = [...new Set(sources.map(({ url }) => url?.trim() ?? '').filter(Boolean))];
   const copyText = () => {
     const readerText = [
       content.title,
-      formatVisibleParagraphs(content.paragraphs, preferences),
-      sourceText ? `${t('reader.sourcesShareTitle')}\n${sourceText}` : undefined,
+      formatVisibleParagraphs(readerBlocks.map(({ paragraph }) => paragraph), preferences),
+      sourceUrls.length ? `${t('reader.sourcesShareTitle')}\n${sourceUrls.join('\n')}` : undefined,
     ]
       .filter(Boolean)
       .join('\n\n');
@@ -175,7 +186,7 @@ export default function ReaderScreen() {
             </View>
           ) : null}
         </View>}
-        ListFooterComponent={
+        ListFooterComponent={sourceUrls.length > 0 ? (
           <View
             style={[
               styles.infoCard,
@@ -183,10 +194,10 @@ export default function ReaderScreen() {
             ]}>
             <View style={styles.infoSection}>
               <ThemedText type="heading">{t('reader.sources')}</ThemedText>
-              <SourceReferenceList showLastChecked={false} showPolicy={false} sources={sources} />
+              {sourceUrls.map((url) => <SourceUrlLink key={url} url={url} />)}
             </View>
           </View>
-        }
+        ) : undefined}
         ListFooterComponentStyle={styles.footer}
       />
     </SafeAreaView>
@@ -198,7 +209,7 @@ function ParagraphSeparator() {
 }
 
 function paragraphKey(block: ReaderBlock) {
-  return String(block.number);
+  return String(block.number ?? 'basmala');
 }
 
 const styles = StyleSheet.create({

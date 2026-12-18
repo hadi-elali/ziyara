@@ -25,6 +25,8 @@ import type { MemberType } from "@/domain/database";
 import { maximumRegistrationFamilyMembers } from "@/domain/registration";
 import { BirthDateField } from "@/features/auth/BirthDateField";
 import { getAgeFromBirthDate, getBirthDate } from "@/features/auth/birth-date";
+import { LuggageCountField } from "@/features/auth/LuggageCountField";
+import { capLuggageDraft, getLuggageCount } from "@/features/auth/luggage-count";
 import {
   RegistrationFamilyFields,
   type RegistrationFamilyDraft,
@@ -69,6 +71,8 @@ export function AuthFormScreen({ mode, returnTo }: AuthFormScreenProps) {
   const [memberType, setMemberType] = useState<MemberType | null>(null);
   const [accountCoverage, setAccountCoverage] =
     useState<AccountCoverage | null>(null);
+  const [luggageDraft, setLuggageDraft] = useState("0");
+  const [carryOnDraft, setCarryOnDraft] = useState<string | null>(null);
   const [simCardCount, setSimCardCount] = useState("0");
   const [familyMembers, setFamilyMembers] = useState<RegistrationFamilyDraft[]>([
     { id: 0, name: "", surname: "", birthDate: "" },
@@ -78,6 +82,9 @@ export function AuthFormScreen({ mode, returnTo }: AuthFormScreenProps) {
   const [isError, setIsError] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const isRegister = mode === "register";
+  const partySize = accountCoverage === "family" ? 1 + familyMembers.length : 1;
+  const luggageCount = capLuggageDraft(luggageDraft, partySize);
+  const carryOnCount = capLuggageDraft(carryOnDraft ?? String(partySize), partySize);
 
   const showFeedback = (message: string, error: boolean) => {
     setFeedback(message);
@@ -97,6 +104,8 @@ export function AuthFormScreen({ mode, returnTo }: AuthFormScreenProps) {
       ? getAgeFromBirthDate(normalizedBirthDate)
       : null;
     const normalizedSimCardCount = getSimCardCount(simCardCount);
+    const normalizedLuggageCount = getLuggageCount(luggageCount, partySize);
+    const normalizedCarryOnCount = getLuggageCount(carryOnCount, partySize);
     const normalizedFamilyMembers = accountCoverage === "family"
       ? normalizeRegistrationFamilyMembers(familyMembers)
       : [];
@@ -146,6 +155,11 @@ export function AuthFormScreen({ mode, returnTo }: AuthFormScreenProps) {
       return;
     }
 
+    if (isRegister && (normalizedLuggageCount === null || normalizedCarryOnCount === null)) {
+      showFeedback(t("luggage.validation.count"), true);
+      return;
+    }
+
     if (!isRegister && password.length === 0) {
       showFeedback(t("auth.validation.passwordRequired"), true);
       return;
@@ -186,10 +200,11 @@ export function AuthFormScreen({ mode, returnTo }: AuthFormScreenProps) {
           password,
           memberType,
           normalizedPartySize,
-          0, // Initial suitcase count for the account.
+          normalizedLuggageCount ?? 0,
           normalizedSimCardCount ?? 0,
           normalizedFamilyMembers ?? [],
           normalizedBirthDate ?? undefined,
+          normalizedCarryOnCount ?? normalizedPartySize,
         );
 
         if (result.error) {
@@ -448,6 +463,24 @@ export function AuthFormScreen({ mode, returnTo }: AuthFormScreenProps) {
                         {t("luggage.registrationNotice")}
                       </ThemedText>
                     </ThemedView>
+
+                    {accountCoverage ? (
+                      <>
+                        <LuggageCountField
+                          disabled={isSubmitting}
+                          maximum={partySize}
+                          onChange={setLuggageDraft}
+                          value={luggageCount}
+                        />
+                        <LuggageCountField
+                          disabled={isSubmitting}
+                          kind="carryOn"
+                          maximum={partySize}
+                          onChange={setCarryOnDraft}
+                          value={carryOnCount}
+                        />
+                      </>
+                    ) : null}
 
                     <SimCardCountField
                       disabled={isSubmitting}

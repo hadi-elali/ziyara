@@ -60,6 +60,7 @@ export type TripGuidanceStatus =
   | 'problem';
 
 export type UserProfile = {
+  carry_on_count?: number;
   created_at: string;
   display_name: string;
   family_id: number | null;
@@ -79,6 +80,7 @@ export type UserProfile = {
 export type AdminUserSummary = {
   /** Current completed years; absent until the admin-age migration is deployed. */
   age?: number | null;
+  carry_on_count?: number;
   is_sick?: boolean;
   is_battery_empty?: boolean;
   display_name: string;
@@ -168,6 +170,7 @@ export type ReligiousContentRecord = {
   place_ids?: string[];
   source_title?: string;
   source_url?: string;
+  additional_source_urls?: string[];
   content_policy: 'approved_for_offline' | 'linked_not_copied' | 'pending_rights_review';
   content_type: 'dua' | 'instruction' | 'salawat' | 'surah' | 'ziyarah';
   created_at: string;
@@ -842,6 +845,7 @@ export type Database = {
         Insert: {
           age?: number | string | null;
           birth_date?: string | null;
+          carry_on_count?: number;
           created_at?: string;
           display_name?: string;
           family_id?: number | null;
@@ -862,6 +866,7 @@ export type Database = {
           // Remote stores age as text; fresh local schemas use smallint.
           age: number | string | null;
           birth_date: string | null;
+          carry_on_count: number;
           family_members: RegistrationFamilyMember[];
           name: string;
           surname: string | null;
@@ -869,6 +874,7 @@ export type Database = {
         Update: {
           age?: number | string | null;
           birth_date?: string | null;
+          carry_on_count?: number;
           display_name?: string;
           family_id?: number | null;
           luggage_count?: number;
@@ -903,6 +909,7 @@ export type Database = {
           place_ids?: string[];
           source_title?: string;
           source_url?: string;
+          additional_source_urls?: string[];
           content_policy?: ReligiousContentRecord['content_policy'];
           content_type: ReligiousContentRecord['content_type'];
           created_at?: string;
@@ -929,6 +936,7 @@ export type Database = {
           place_ids?: string[];
           source_title?: string;
           source_url?: string;
+          additional_source_urls?: string[];
           content_policy?: ReligiousContentRecord['content_policy'];
           content_type?: ReligiousContentRecord['content_type'];
           is_published?: boolean;
@@ -1270,6 +1278,7 @@ export type Database = {
           p_content: {
             id: string; slug: string; title: string; notes: string; content_type: ReligiousContentRecord['content_type'];
             place_ids: string[]; source_title: string; source_url: string;
+            additional_source_urls?: string[];
             publish: boolean; unresolved_blocks: number[]; translation_language?: 'de' | 'en';
           };
           p_paragraphs: TextParagraph[];

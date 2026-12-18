@@ -16,6 +16,7 @@ export type AdminUserListItem =
 
 export type AdminUserStats = {
   brotherAccounts: number;
+  carryOnCount: number;
   luggageCount: number;
   representedPeople: number;
   simCardCount: number;
@@ -28,6 +29,7 @@ export function getAdminUserStats(users: AdminUserSummary[]): AdminUserStats {
     (stats, user) => ({
       brotherAccounts:
         stats.brotherAccounts + (user.member_type === 'brother' ? 1 : 0),
+      carryOnCount: stats.carryOnCount + (user.carry_on_count ?? user.party_size),
       luggageCount: stats.luggageCount + user.luggage_count,
       representedPeople: stats.representedPeople + user.party_size,
       simCardCount: stats.simCardCount + user.sim_card_count,
@@ -38,6 +40,7 @@ export function getAdminUserStats(users: AdminUserSummary[]): AdminUserStats {
     }),
     {
       brotherAccounts: 0,
+      carryOnCount: 0,
       luggageCount: 0,
       representedPeople: 0,
       simCardCount: 0,

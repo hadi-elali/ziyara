@@ -34,6 +34,19 @@ function openUrl(url: string) {
   void Linking.openURL(url).catch(() => undefined);
 }
 
+export function SourceUrlLink({ url }: { url: string }) {
+  return (
+    <ThemedText
+      accessibilityRole="link"
+      onPress={() => openUrl(url)}
+      style={styles.link}
+      type="small"
+      themeColor="accent">
+      {url}
+    </ThemedText>
+  );
+}
+
 export function SourceLinkButtons({
   label,
   sources,
@@ -118,16 +131,7 @@ export function SourceReferenceList({
               {t('sources.lastChecked', { date: source.lastCheckedAt })}
             </ThemedText>
           ) : null}
-          {showUrl && source.url ? (
-            <ThemedText
-              accessibilityRole="link"
-              onPress={() => openUrl(source.url!)}
-              style={styles.link}
-              type="small"
-              themeColor="accent">
-              {source.url}
-            </ThemedText>
-          ) : null}
+          {showUrl && source.url ? <SourceUrlLink url={source.url} /> : null}
           {showOpenButton ? (
             <SourceLinkButtons
               label={openButtonLabel ?? t('common.openSource')}

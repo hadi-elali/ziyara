@@ -1,5 +1,13 @@
-import type { ReligiousContent } from '@/domain/types';
+import type { ReligiousContent, TextParagraph } from '@/domain/types';
 import { ziyaratAshuraParagraphs } from '@/data/ziyaratAshura';
+
+// Al-Fātiḥah 1:1, https://quran.com/al-fatihah/1
+export const basmalaParagraph: TextParagraph = {
+  arabic: 'بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ',
+  transliteration: 'Bismillāhi r-raḥmāni r-raḥīm',
+  translation_de: 'Im Namen Allahs, des Allerbarmers, des Barmherzigen.',
+  translation_en: 'In the name of Allah, the Most Compassionate, the Most Merciful.',
+};
 
 export const religiousContentPlaceholder =
   'Volltext wird nach Rechte- und Inhaltsprüfung ergänzt. Quelle siehe unten.';
@@ -35,19 +43,6 @@ export const religiousContent: ReligiousContent[] = [
     notes:
       'Quellengebundener Eintrag nach duas.org. Der vollständige Text wird nicht in die App kopiert, bis Rechte- und Inhaltsprüfung abgeschlossen sind.',
     sourceReferences: ['duas-ziyarat-nahiya'],
-    verificationStatus: 'needs_review',
-    version: '0.1.0',
-  },
-  {
-    id: 'ziyarah-imam-ali-placeholder',
-    slug: 'ziyarah-imam-ali-placeholder',
-    title: 'Ziyarat Ameenallah für Imam Ali',
-    type: 'ziyarah',
-    paragraphs: [placeholderParagraph],
-    language: 'Arabisch',
-    notes:
-      'Quellengebundener Eintrag nach duas.org. Der vollständige Text wird nicht in die App kopiert, bis Rechte- und Inhaltsprüfung abgeschlossen sind.',
-    sourceReferences: ['duas-ziyarat-ameenallah'],
     verificationStatus: 'needs_review',
     version: '0.1.0',
   },

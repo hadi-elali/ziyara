@@ -9,6 +9,10 @@ type ReaderDraftError = {
 export const slugFromTitle = (title: string) => title.normalize('NFKD').replace(/[\u0300-\u036f]/g, '')
   .toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
+export function parseReaderSourceUrls(value: string) {
+  return [...new Set(value.split(/\r?\n/).map((line) => line.trim()).filter(Boolean))];
+}
+
 export function getReaderDraftError(draft: ReaderDraft, publish: boolean): ReaderDraftError | undefined {
   const title = draft.title.trim();
   // Titles are ordinary text. Punctuation and parentheses are allowed.
@@ -18,8 +22,9 @@ export function getReaderDraftError(draft: ReaderDraft, publish: boolean): Reade
     return { key: 'contentImport.validation.slug' };
   }
   if (!draft.placeIds.length) return { key: 'contentImport.validation.place' };
-  const url = draft.sourceUrl.trim();
-  if (url && !/^https?:\/\/\S+$/.test(url)) return { key: 'contentImport.validation.sourceUrl' };
+  if (parseReaderSourceUrls(draft.sourceUrls).some((url) => url.length > 2000 || !/^https?:\/\/\S+$/.test(url))) {
+    return { key: 'contentImport.validation.sourceUrl' };
+  }
   if (!draft.paragraphs.length) return { key: draft.rawText.trim()
     ? 'contentImport.validation.previewMissing' : 'contentImport.validation.text' };
   const emptySection = draft.paragraphs.findIndex((p) =>

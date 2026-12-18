@@ -14,6 +14,7 @@ select is((select family_members from public.profiles where user_id = 'ea240000-
 select is((select role::text from public.profiles where user_id = 'ea240000-0000-0000-0000-000000000002'), 'user'::text, 'Signup metadata cannot elevate roles');
 select is((select age::text from public.profiles where user_id = 'ea240000-0000-0000-0000-000000000002'), '32'::text, 'Existing age capture remains intact');
 select is((select luggage_count from public.profiles where user_id = 'ea240000-0000-0000-0000-000000000002'), 2::bigint, 'Luggage is preserved');
+select is((select carry_on_count from public.profiles where user_id = 'ea240000-0000-0000-0000-000000000002'), 3::bigint, 'Default hand luggage uses the normalized family size');
 select is((select sim_card_count from public.profiles where user_id = 'ea240000-0000-0000-0000-000000000002'), 1::bigint, 'SIM count is preserved');
 select is((select member_type::text from public.profiles where user_id = 'ea240000-0000-0000-0000-000000000002'), 'sister'::text, 'Member type is preserved');
 select is((select party_size from public.profiles where user_id = 'ea240000-0000-0000-0000-000000000003'), 1::bigint, 'An explicit empty list represents only the owner');

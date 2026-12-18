@@ -9,6 +9,7 @@ import {
   Pressable,
   RefreshControl,
   StyleSheet,
+  Switch,
   TextInput,
   TouchableWithoutFeedback,
   useWindowDimensions,
@@ -44,6 +45,7 @@ import { AdminBusManagementPanel } from '@/features/bus-management/AdminBusManag
 import { AdminGeneralAlarmPanel } from '@/features/general-alarm/AdminGeneralAlarmPanel';
 import { useWakeUpCall } from '@/features/wake-up-call/wake-up-call-context';
 import { useBusManagement } from '@/features/bus-management/bus-management-context';
+import { useReaderSectionEditing } from '@/features/content-import/reader-section-editing';
 import { AdminDailyProgramPanel } from '@/features/daily-program/AdminDailyProgramPanel';
 import { useDailyProgram } from '@/features/daily-program/daily-program-context';
 import { localISODate, visibleDailyPrograms } from '@/features/daily-program/daily-program-state';
@@ -117,6 +119,7 @@ export function AdminDashboard({ section }: { section?: AdminSection }) {
   const tileSize = Math.floor((gridWidth - 12 * (columnCount - 1)) / columnCount);
   const { isRTL, language, t } = useI18n();
   const { profile, refreshProfile } = useAuth();
+  const sectionEditing = useReaderSectionEditing();
   const { activeTrip, hasSyncError: hasBusSyncError } = useBusManagement();
   const {
     hasSyncError: hasDailyProgramSyncError,
@@ -434,6 +437,22 @@ export function AdminDashboard({ section }: { section?: AdminSection }) {
                 <View style={styles.intro}>
                   <ThemedText type="title">{t('admin.title')}</ThemedText>
                 </View>
+                <Card>
+                  <View style={[styles.sectionEditing, isRTL && styles.gridRTL]}>
+                    <View style={styles.sectionEditingLabel}>
+                      <ThemedText type="smallBold">{t('contentImport.editSections')}</ThemedText>
+                      <ThemedText type="small" themeColor="textSecondary">{t('contentImport.editSectionsScope')}</ThemedText>
+                    </View>
+                    <Switch
+                      accessibilityLabel={t('contentImport.editSections')}
+                      disabled={!sectionEditing.loaded}
+                      hitSlop={8}
+                      onValueChange={sectionEditing.setEnabled}
+                      trackColor={{ true: theme.accent }}
+                      value={sectionEditing.enabled}
+                    />
+                  </View>
+                </Card>
 
                 <View
                   onLayout={(event) => setGridWidth(event.nativeEvent.layout.width)}
@@ -833,6 +852,9 @@ export function AdminDashboard({ section }: { section?: AdminSection }) {
                           {t('admin.totalLuggageCount', { count: userStats.luggageCount })}
                         </ThemedText>
                         <ThemedText type="small" themeColor="textSecondary">
+                          {t('admin.totalCarryOnCount', { count: userStats.carryOnCount })}
+                        </ThemedText>
+                        <ThemedText type="small" themeColor="textSecondary">
                           {t('admin.totalSimCardCount', { count: userStats.simCardCount })}
                         </ThemedText>
                         <ThemedText type="small" themeColor="textSecondary">
@@ -1105,6 +1127,9 @@ function AdminUserDisclosure({
             {t('admin.luggageCount', { count: user.luggage_count })}
           </ThemedText>
           <ThemedText type="small" themeColor="textSecondary">
+            {t('admin.carryOnCount', { count: user.carry_on_count ?? user.party_size })}
+          </ThemedText>
+          <ThemedText type="small" themeColor="textSecondary">
             {t('admin.simCardCount', { count: user.sim_card_count })}
           </ThemedText>
           <ThemedText type="small" themeColor="textSecondary">
@@ -1218,6 +1243,8 @@ function AdminUserDisclosure({
 }
 
 const styles = StyleSheet.create({
+  sectionEditing: { alignItems: 'center', flexDirection: 'row', gap: Spacing.three, minHeight: 48 },
+  sectionEditingLabel: { flex: 1, gap: Spacing.one },
   safeArea: {
     flex: 1,
   },

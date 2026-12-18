@@ -2,12 +2,13 @@ import { describe, expect, it } from '@jest/globals';
 
 import { searchCatalog } from '@/data/catalog';
 import { allPlaces } from '@/data/places';
-import { recommendedActs } from '@/data/recommendedActs';
+import { getRecommendedActsForPlace, recommendedActs } from '@/data/recommendedActs';
 import {
   getReligiousContentBySlug,
   religiousContent,
 } from '@/data/religiousContent';
 import { sourceReferences } from '@/data/sourceReferences';
+import { localizeRecommendedAct } from '@/features/i18n/localizedData';
 
 function expectUnique(values: string[]) {
   expect(new Set(values).size).toBe(values.length);
@@ -143,10 +144,37 @@ describe('catalog search', () => {
     },
   );
 
-  it('does not route acts without reader content to an unrelated entry', () => {
-    const prayerResults = searchCatalog('Gebet mit zwei', 'acts', 'de');
-
-    expect(prayerResults.length).toBeGreaterThan(0);
-    expect(prayerResults.every((result) => result.kind === 'act' && !result.slug)).toBe(true);
+  it('only includes places and reading texts in the all filter', () => {
+    expect(searchCatalog('', 'all')).toEqual([
+      ...searchCatalog('', 'places'),
+      ...searchCatalog('', 'content'),
+    ]);
+    expect(searchCatalog('Gebet mit zwei Rakʿah verrichten', 'all')).toEqual([]);
   });
+});
+
+describe('place recommendations', () => {
+  it.each([
+    { language: 'de', instruction: 'Verrichte an jedem Maqam ein Gebet mit zwei Rakʿah (Gebetsabschnitten).' },
+    { language: 'en', instruction: 'Offer a prayer of two rakʿahs at each maqam.' },
+    { language: 'ar', instruction: 'صلِّ ركعتين عند كل مقام.' },
+  ] as const)(
+    'provides the same prayer recommendation for each Maqam destination in $language',
+    ({ language, instruction }) => {
+      const prayers = allPlaces
+        .flatMap(getRecommendedActsForPlace)
+        .map((act) => localizeRecommendedAct(act, language))
+        .filter((act) => act.shortInstruction === instruction);
+
+      expect(prayers.map((prayer) => prayer.id)).toEqual([
+        'act-two-rakat-maqam-place-tall-al-zaynabiyya',
+        'act-two-rakat-maqam-place-kaff-al-abbas',
+        'act-two-rakat-maqam-place-maqam-ali-al-akbar',
+        'act-two-rakat-maqam-place-maqam-abdullah-al-radi',
+        'act-two-rakat-maqam-place-maqam-imam-al-mahdi-karbala',
+        'act-two-rakat-maqam-place-masjid-kufa',
+        'act-two-rakat-maqam-place-masjid-sahlah',
+      ]);
+    },
+  );
 });

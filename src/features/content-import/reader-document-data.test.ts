@@ -1,6 +1,7 @@
 import { beforeEach, expect, it, jest } from '@jest/globals';
 
 import type { ReligiousContentRecord } from '@/domain/database';
+import { mapReligiousContentDocument } from '@/features/reader/religious-content-mapping';
 import { listReaderDrafts, newReaderDraft, readReaderDraft, saveReaderDraft } from './reader-content-admin';
 
 const mockRead = jest.fn<() => Promise<{ data: unknown; error: Error | null }>>();
@@ -69,4 +70,24 @@ it('passes the selected translation language with edits while retaining the orig
     p_content: expect.objectContaining({ translation_language: 'de' }),
     p_paragraphs: draft.paragraphs, p_raw_text: 'Private original',
   }));
+});
+
+it('retains the original source link and extra links in the editor and published document', async () => {
+  const firstUrl = 'https://example.invalid/source';
+  const otherUrl = 'https://example.invalid/another-source';
+  const legacy = { ...row, source_title: firstUrl, source_url: firstUrl };
+  mockRead.mockResolvedValueOnce({ data: legacy, error: null }).mockResolvedValueOnce({ data: null, error: null });
+  const draft = await readReaderDraft(row.id);
+  expect(draft.sourceUrls).toBe(firstUrl);
+
+  const updated = { ...legacy, additional_source_urls: [otherUrl] };
+  mockRpc.mockResolvedValueOnce({ data: updated, error: null });
+  const saved = await saveReaderDraft({ ...draft, sourceUrls: ` ${firstUrl}\r\n\r\n ${otherUrl}\n${firstUrl} ` }, true);
+  expect(mockRpc).toHaveBeenCalledWith('admin_save_reader_content', expect.objectContaining({
+    p_content: expect.objectContaining({ source_url: firstUrl, additional_source_urls: [otherUrl] }),
+  }));
+  expect(mapReligiousContentDocument(saved)?.sources?.map(({ url }) => url)).toEqual([firstUrl, otherUrl]);
+
+  mockRead.mockResolvedValueOnce({ data: saved, error: null }).mockResolvedValueOnce({ data: null, error: null });
+  expect((await readReaderDraft(row.id)).sourceUrls).toBe(`${firstUrl}\n${otherUrl}`);
 });

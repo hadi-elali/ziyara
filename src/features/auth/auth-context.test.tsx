@@ -342,7 +342,7 @@ describe('AuthProvider profile synchronization', () => {
       query.abortSignal.mockReturnValue(query);
       query.update.mockImplementation((value: unknown) => {
         const profileUpdate = value as Partial<
-          Pick<UserProfile, 'luggage_count' | 'party_size' | 'sim_card_count'>
+          Pick<UserProfile, 'carry_on_count' | 'luggage_count' | 'party_size' | 'sim_card_count'>
         >;
         query.single.mockResolvedValue({
           data: createProfile('user-a', {
@@ -984,10 +984,84 @@ describe('AuthProvider profile synchronization', () => {
       refresh_token: 'recovery-refresh',
     });
     expect(getAuthValue()).toMatchObject({
-      passwordRecoveryError: null,
       passwordRecoveryStatus: 'ready',
       session: recoverySession,
     });
+  });
+
+  it('prüft denselben Einmal-Link bei doppelter Zustellung nur einmal', async () => {
+    const url = 'ziyara:///reset-password?type=recovery&token_hash=one-time-token';
+    const session = createSession('user-a');
+    const initialUrl = createDeferred<string>();
+    const verified = createDeferred<{ data: { session: Session }; error: null }>();
+    mockLinking.getInitialURL.mockReturnValueOnce(initialUrl.promise);
+    mockSupabase.auth.verifyOtp.mockReturnValueOnce(verified.promise);
+    profileResponses.push(Promise.resolve({ data: createProfile('user-a'), error: null }));
+    await renderAuthProvider();
+
+    const [, onUrl] = mockLinking.addEventListener.mock.calls[0] as unknown as [
+      string,
+      (event: { url: string }) => void,
+    ];
+    await act(async () => {
+      onUrl({ url });
+      onUrl({ url });
+      initialUrl.resolve(url);
+      await flushAsyncWork();
+    });
+    expect(getAuthValue().passwordRecoveryStatus).toBe('processing');
+    expect(mockSupabase.auth.verifyOtp).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      verified.resolve({ data: { session }, error: null });
+      await flushAsyncWork();
+      onUrl({ url });
+    });
+    expect(mockSupabase.auth.verifyOtp).toHaveBeenCalledTimes(1);
+    expect(getAuthValue().passwordRecoveryStatus).toBe('ready');
+  });
+
+  it('öffnet denselben Link nach einem abgebrochenen iOS-Request erneut', async () => {
+    const url = 'ziyara:///reset-password#access_token=access&refresh_token=refresh&type=recovery';
+    const session = createSession('user-a');
+    mockLinking.getInitialURL.mockResolvedValueOnce(url as never);
+    mockSupabase.auth.setSession
+      .mockResolvedValueOnce({
+        data: { session: null },
+        error: new AuthRetryableFetchError(
+          'fetch failed: UnexpectedException: cancelled (at ExpoModulesCore/Promise.swift:56)',
+          0,
+        ),
+      } as never)
+      .mockResolvedValueOnce({ data: { session }, error: null } as never);
+    profileResponses.push(Promise.resolve({ data: createProfile('user-a'), error: null }));
+    await renderAuthProvider();
+
+    expect(getAuthValue().passwordRecoveryStatus).toBe('retryable');
+
+    await act(async () => {
+      await expect(getAuthValue().retryPasswordRecovery()).resolves.toBe(true);
+      await flushAsyncWork();
+    });
+    expect(mockSupabase.auth.setSession).toHaveBeenCalledTimes(2);
+    expect(getAuthValue()).toMatchObject({ passwordRecoveryStatus: 'ready', session });
+  });
+
+  it('fängt auch eine abgewiesene Anfrage auf, wenn die App bereits geöffnet ist', async () => {
+    mockSupabase.auth.verifyOtp.mockRejectedValueOnce(new Error('Network request failed') as never);
+    await renderAuthProvider();
+
+    const [, onUrl] = mockLinking.addEventListener.mock.calls[0] as unknown as [
+      string,
+      (event: { url: string }) => void,
+    ];
+    await act(async () => {
+      onUrl({ url: 'ziyara:///reset-password?token_hash=one-time-token&type=recovery' });
+      await flushAsyncWork();
+    });
+
+    expect(getAuthValue().passwordRecoveryStatus).toBe('retryable');
+    expect(getAuthValue().session).toBeNull();
   });
 
   it('setzt das Recovery-Passwort und entfernt anschließend die lokale Session', async () => {
@@ -1089,10 +1163,11 @@ describe('AuthProvider profile synchronization', () => {
           'Passwort123',
           'sister',
           3,
-          4,
+          3,
           2,
           [{ name: 'Kind', surname: 'Nachname', birth_date: '2020-02-29', age: 6 }, { name: 'Weiteres', surname: 'Nachname', birth_date: '2018-03-24', age: 8 }],
           '1994-01-01',
+          0,
         ),
       ).resolves.toEqual({ error: null, requiresEmailConfirmation: true });
     });
@@ -1104,7 +1179,8 @@ describe('AuthProvider profile synchronization', () => {
           display_name: 'Testprofil Nachname',
           name: 'Testprofil',
           surname: 'Nachname',
-          luggage_count: 4,
+          carry_on_count: 0,
+          luggage_count: 3,
           member_type: 'sister',
           party_size: 3,
           sim_card_count: 2,
@@ -1129,7 +1205,11 @@ describe('AuthProvider profile synchronization', () => {
     expect(getAuthValue().profile?.party_size).toBe(4);
 
     await act(async () => {
-      await expect(getAuthValue().updateLuggageCount(5)).resolves.toEqual({ error: null });
+      await expect(getAuthValue().updateLuggageCount(4)).resolves.toEqual({ error: null });
+    });
+
+    await act(async () => {
+      await expect(getAuthValue().updateCarryOnCount(0)).resolves.toEqual({ error: null });
     });
 
     await act(async () => {
@@ -1143,7 +1223,8 @@ describe('AuthProvider profile synchronization', () => {
     expect(mockSupabase.auth.updateUser).toHaveBeenCalledWith({ email: 'neu@example.com' });
     expect(mockSupabase.auth.updateUser).toHaveBeenCalledWith({ password: 'Neu12345' });
     expect(getAuthValue().profile?.party_size).toBe(4);
-    expect(getAuthValue().profile?.luggage_count).toBe(5);
+    expect(getAuthValue().profile?.carry_on_count).toBe(0);
+    expect(getAuthValue().profile?.luggage_count).toBe(4);
     expect(getAuthValue().profile?.sim_card_count).toBe(3);
   });
 
@@ -1188,7 +1269,7 @@ describe('AuthProvider profile synchronization', () => {
     expect(getAuthValue()).toMatchObject({
       passwordRecoveryStatus: 'error',
     });
-    expect(getAuthValue().passwordRecoveryError?.message).toBe('Abgelaufen');
+    await expect(getAuthValue().retryPasswordRecovery()).resolves.toBe(false);
 
     mockSupabase.auth.setSession.mockResolvedValueOnce({
       data: { session: null, user: null },
@@ -1199,7 +1280,7 @@ describe('AuthProvider profile synchronization', () => {
         'ziyara:///reset-password#access_token=access&refresh_token=refresh&type=recovery',
       );
     });
-    expect(getAuthValue().passwordRecoveryError?.message).toBe('Die Recovery-Session fehlt.');
+    expect(getAuthValue().passwordRecoveryStatus).toBe('error');
   });
 
   it('behandelt nicht bestätigte Löschantworten als Fehler und behält die Session', async () => {

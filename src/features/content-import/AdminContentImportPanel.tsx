@@ -15,6 +15,7 @@ import type { TextParagraph } from '@/domain/types';
 import { useAuth } from '@/features/auth/auth-context';
 import { useI18n } from '@/features/i18n/i18n';
 import { localizeCityName, localizePlace } from '@/features/i18n/localizedData';
+import { adminReaderEditRoute } from '@/features/navigation/routes';
 import { getOriginalErrorMessage } from '@/features/network/supabase-read';
 import { useReaderCatalog } from '@/features/reader/reader-catalog';
 import { SegmentedReligiousText } from '@/features/reader/SegmentedReligiousText';
@@ -23,6 +24,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { emptyParagraph, importMixedText } from './import-text';
 import { deleteReaderDraft, listReaderDrafts, newReaderDraft, readReaderDraft, saveReaderDraft, type ReaderDraft } from './reader-content-admin';
 import { getReaderDraftError, slugFromTitle } from './reader-draft-validation';
+import { useReaderSectionEditing } from './reader-section-editing';
 
 const previewPreferences = { ...defaultReaderPreferences, translationLanguage: 'both' as const };
 const pageSize = 10;
@@ -34,7 +36,7 @@ function importedSections(rawText: string, translationLanguage: 'de' | 'en') {
 
 type FieldProps = { label: string; value: string; onChange: (value: string) => void; disabled?: boolean; multiline?: boolean; ltr?: boolean; maxLength?: number };
 
-function Field({ label, value, onChange, disabled, multiline, ltr, maxLength = 2000 }: FieldProps) {
+function Field({ label, value, onChange, disabled, multiline, ltr, maxLength }: FieldProps) {
   const theme = useTheme();
   const { isRTL } = useI18n();
   return <View style={styles.field}>
@@ -82,6 +84,7 @@ export function AdminContentImportPanel({ contentId, initialBlock }: { contentId
   const { profile } = useAuth();
   const { refreshAfterPublication } = useReaderCatalog();
   const { t, language } = useI18n();
+  const sectionEditing = useReaderSectionEditing();
   const theme = useTheme();
   const [rows, setRows] = useState<ReligiousContentRecord[]>([]);
   const [draft, setDraft] = useState<ReaderDraft | null>(null);
@@ -102,7 +105,7 @@ export function AdminContentImportPanel({ contentId, initialBlock }: { contentId
   const previewOffset = useRef(0);
   const pendingPreviewScroll = useRef(false);
   const hasPreview = Boolean(draft?.paragraphs.length || draft?.parsedRaw);
-  const focusedBlock = draft?.updatedAt ? editingBlock : null;
+  const focusedBlock = sectionEditing.enabled && draft?.updatedAt ? editingBlock : null;
   usePreventRemove(profile?.role === 'admin' && (dirty || busy), ({ data }) => {
     if (mutation.current) return;
     const title = t('contentImport.discardTitle');
@@ -171,7 +174,10 @@ export function AdminContentImportPanel({ contentId, initialBlock }: { contentId
     const request = sequence.current;
     try {
       const next = await readReaderDraft(id);
-      if (request === sequence.current) start(next);
+      if (request === sequence.current) {
+        start(next);
+        scrollViewRef.current?.scrollTo({ y: 0, animated: false });
+      }
     } catch (cause) { if (request === sequence.current) setError(getOriginalErrorMessage(cause)); }
     finally { mutation.current = false; setBusy(false); }
   };
@@ -222,7 +228,7 @@ export function AdminContentImportPanel({ contentId, initialBlock }: { contentId
   const editBlock = (index: number) => {
     setPage(Math.floor(index / pageSize));
     setEditingBlock(index);
-    if (draft?.updatedAt) {
+    if (sectionEditing.enabled && draft?.updatedAt) {
       Keyboard.dismiss();
       scrollViewRef.current?.scrollTo({ y: 0, animated: false });
     }
@@ -347,7 +353,8 @@ export function AdminContentImportPanel({ contentId, initialBlock }: { contentId
       {rows.map((row) => <Card key={row.id}>
         <ThemedText type="heading">{row.title}</ThemedText>
         <ThemedText type="small">{t(row.is_published ? 'contentImport.published' : 'contentImport.draft')}</ThemedText>
-        <Button label={t('contentImport.edit')} disabled={busy} variant="secondary" onPress={() => void open(row.id)} />
+        <Button label={t('contentImport.edit')} icon="edit" disabled={busy || !sectionEditing.loaded} variant="secondary"
+          onPress={() => sectionEditing.enabled ? router.push(adminReaderEditRoute(row.id, 1)) : void open(row.id)} />
         <Button label={t('contentImport.delete')} icon="trash" disabled={busy} variant="danger"
           onPress={() => confirmDelete(row.id, row.title, row.updated_at)} />
       </Card>)}
@@ -364,7 +371,6 @@ export function AdminContentImportPanel({ contentId, initialBlock }: { contentId
         {allPlaces.filter((p) => p.city === city).map((p) => <Choice key={p.id} label={localizePlace(p, language).name}
           selected={draft.placeIds.includes(p.id)} disabled={busy}
           onPress={() => update({ placeIds: draft.placeIds.includes(p.id) ? draft.placeIds.filter((id) => id !== p.id) : [...draft.placeIds, p.id] })} />)}
-        <Field label={t('contentImport.sourceUrl')} value={draft.sourceUrl} disabled={busy} ltr onChange={(sourceUrl) => update({ sourceUrl })} />
         <ThemedText type="small" themeColor="textSecondary">{t('contentImport.rawHelp')}</ThemedText>
         <ThemedText type="smallBold">{t('contentImport.translationLanguage')}</ThemedText>
         <View style={styles.actions}>{(['en', 'de'] as const).map((translationLanguage) => <Choice key={translationLanguage}
@@ -376,6 +382,8 @@ export function AdminContentImportPanel({ contentId, initialBlock }: { contentId
         <Button label={t(hasPreview ? 'contentImport.reimport' : 'contentImport.import')} variant={hasPreview ? 'secondary' : 'primary'}
           disabled={busy || !draft.rawText.trim()} onPress={importText} />
       </>}
+      {focusedBlock === null ? <Field label={t('contentImport.sourceUrls')} value={draft.sourceUrls} disabled={busy}
+        multiline ltr onChange={(sourceUrls) => update({ sourceUrls })} /> : null}
       {focusedBlock !== null ? <>
         <Button label={t('contentImport.backToBlocks')} icon="back" variant="ghost" disabled={busy} onPress={() => showPage(page)} />
         <ThemedText type="heading">{t('contentImport.blockProgress', { number: focusedBlock + 1, count: paragraphCount })}</ThemedText>

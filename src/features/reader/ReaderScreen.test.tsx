@@ -1,11 +1,11 @@
 import { afterEach, beforeAll, beforeEach, expect, it, jest } from '@jest/globals';
 import { router } from 'expo-router';
-import { AppState, FlatList, Text } from 'react-native';
+import { AppState, FlatList, Linking, Text } from 'react-native';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 
 import ReaderScreen from '@/app/reader/[slug]';
 import { Button } from '@/components/ui/button';
-import { religiousContent } from '@/data/religiousContent';
+import { basmalaParagraph, religiousContent } from '@/data/religiousContent';
 import type { ReligiousContent } from '@/domain/types';
 import { defaultReaderPreferences, type ReaderPreferences } from '@/features/storage/useReaderPreferences';
 import { ReaderPreferenceControls } from './ReaderPreferenceControls';
@@ -14,6 +14,7 @@ import { FormattedReaderText } from './FormattedReaderText';
 
 let mockContent: ReligiousContent;
 let mockIsAdmin: boolean;
+let mockSectionEditingEnabled: boolean;
 let mockPreferences: ReaderPreferences;
 let mockPositions: Record<string, number>;
 const mockSavePosition = jest.fn<(slug: string, offset: number) => void>();
@@ -23,6 +24,9 @@ jest.mock('expo-clipboard', () => ({ setStringAsync: (text: string) => mockCopy(
 jest.mock('expo-router', () => ({ Stack: { Screen: () => null }, router: { push: jest.fn() },
   useLocalSearchParams: () => ({ slug: 'reader-test' }) }));
 jest.mock('@/features/auth/auth-context', () => ({ useAuth: () => ({ isAdmin: mockIsAdmin }) }));
+jest.mock('@/features/content-import/reader-section-editing', () => ({
+  useReaderSectionEditing: () => ({ enabled: mockSectionEditingEnabled }),
+}));
 jest.mock('./religious-content-source', () => ({ useReligiousContent: () => ({ content: mockContent,
   isLoading: false, errorKind: null, errorMessage: null, refresh: jest.fn() }) }));
 jest.mock('@/features/storage/useBookmarks', () => ({ useBookmarks: () => ({ isBookmarked: () => false, toggleBookmark: jest.fn() }) }));
@@ -36,8 +40,7 @@ jest.mock('@/features/storage/useReaderPreferences', () => ({
 jest.mock('@/features/i18n/i18n', () => ({ useI18n: () => ({ language: 'en',
   t: (key: string, params?: { number: number }) => key === 'contentImport.editBlockNumber' ? `${key}.${params?.number}` : key,
 }) }));
-jest.mock('@/features/i18n/localizedData', () => ({ localizeReligiousContent: (content: ReligiousContent) => content,
-  localizeSourceReferences: () => [] }));
+jest.mock('@/features/i18n/localizedData', () => ({ localizeReligiousContent: (content: ReligiousContent) => content }));
 jest.mock('@/hooks/use-theme', () => ({ useTheme: () => ({ background: '#eee', surface: '#fff', text: '#111',
   textSecondary: '#555', border: '#ccc', accent: '#176', accentSoft: '#efe' }) }));
 jest.mock('@/constants/theme', () => ({ MaxContentWidth: 840, Fonts: { serif: 'serif' },
@@ -45,10 +48,6 @@ jest.mock('@/constants/theme', () => ({ MaxContentWidth: 840, Fonts: { serif: 's
 jest.mock('./FormattedReaderText', () => {
   const { Text } = jest.requireActual<typeof import('react-native')>('react-native');
   return { FormattedReaderText: ({ text }: { text: string }) => <Text>{text}</Text> };
-});
-jest.mock('@/components/source-reference-list', () => {
-  const { Text } = jest.requireActual<typeof import('react-native')>('react-native');
-  return { SourceReferenceList: () => <Text>Sources</Text> };
 });
 jest.mock('@/components/ui/button', () => ({ Button: (props: import('@/components/ui/button').ButtonProps) => {
   const { Pressable, Text } = jest.requireActual<typeof import('react-native')>('react-native');
@@ -71,6 +70,7 @@ beforeEach(() => {
   });
   mockPositions = {};
   mockIsAdmin = false;
+  mockSectionEditingEnabled = false;
   mockPreferences = { ...defaultReaderPreferences, translationLanguage: 'en' };
   mockContent = { id: 'reader-test', slug: 'reader-test', title: 'Synthetic reader', type: 'instruction',
     notes: '', sources: [], sourceReferences: ['synthetic'], language: 'English', version: '1', verificationStatus: 'needs_review',
@@ -85,24 +85,88 @@ afterEach(async () => {
 
 it('opens a thousand-paragraph document with only the first window of cards rendered', async () => {
   await act(async () => { renderer = create(<ReaderScreen />); });
-  expect(renderer.root.findByType(FlatList).props.data).toHaveLength(1000);
+  expect(renderer.root.findByType(FlatList).props.data).toHaveLength(1001);
+  expect(texts()).toContain(basmalaParagraph.arabic);
   expect(texts()).toContain('English 0');
   expect(texts()).not.toContain('English 999');
-  expect(texts().filter((text) => typeof text === 'string' && /^English \d+$/.test(text))).toHaveLength(6);
+  expect(texts().filter((text) => typeof text === 'string' && /^English \d+$/.test(text))).toHaveLength(5);
 });
 
 it('opens the current imported text in the admin editor using the document ID', async () => {
   mockIsAdmin = true;
   mockContent = { ...mockContent, id: 'imported-dua-id', type: 'dua', isImported: true };
   await act(async () => { renderer = create(<ReaderScreen />); });
+  expect(button('contentImport.editBlockNumber.1')).toBeUndefined();
   await act(async () => button('contentImport.editText').props.onPress());
   expect(router.push).toHaveBeenCalledWith({
     pathname: '/admin/[section]', params: { section: 'content', contentId: 'imported-dua-id' },
   });
 });
 
+it.each(['dua', 'ziyarah', 'salawat', 'surah', 'instruction'] as const)('adds the Basmala before a %s in the reader and clipboard, keeping editor numbers', async (type) => {
+  mockIsAdmin = true;
+  mockSectionEditingEnabled = true;
+  mockContent = { ...mockContent, type, isImported: true, paragraphs: [
+    { kind: 'introduction', arabic: '', transliteration: '', translation_de: '', translation_en: 'Introduction' },
+    mockContent.paragraphs[0],
+  ] };
+
+  await act(async () => { renderer = create(<ReaderScreen />); });
+  const opening = [basmalaParagraph.arabic, basmalaParagraph.transliteration, basmalaParagraph.translation_en];
+  const rendered = texts();
+  expect(rendered.filter((text) => ['Introduction', ...opening, 'English 0'].includes(text))).toEqual([
+    'Introduction', ...opening, 'English 0',
+  ]);
+  expect(button('contentImport.editBlockNumber.3')).toBeUndefined();
+  await act(async () => button('contentImport.editBlockNumber.2').props.onPress());
+  expect(router.push).toHaveBeenCalledWith({
+    pathname: '/admin/[section]', params: { section: 'content', contentId: mockContent.id, block: '2' },
+  });
+  await act(async () => button('reader.copy').props.onPress());
+  expect(mockCopy).toHaveBeenCalledWith(expect.stringContaining(`Introduction\n\n${opening.join('\n')}\n\nنص تجريبي 0`));
+});
+
+it.each([
+  { arabic: 'بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِیمِ\nنص تجريبي', transliteration: '' },
+  { arabic: '**﷽**', transliteration: '' },
+])('keeps an existing Basmala at the beginning of a reader text ($arabic)', async (opening) => {
+  mockContent = { ...mockContent, type: 'ziyarah', paragraphs: [
+    { kind: 'heading', arabic: '', transliteration: '', translation_de: '', translation_en: 'Heading' },
+    { ...opening, translation_de: '' },
+    mockContent.paragraphs[0],
+  ] };
+
+  await act(async () => { renderer = create(<ReaderScreen />); });
+  expect(renderer.root.findByType(FlatList).props.data.map(({ paragraph }: { paragraph: ReligiousContent['paragraphs'][number] }) => paragraph))
+    .toEqual(mockContent.paragraphs);
+});
+
+it('adds Arabic to an existing transliterated Basmala in the same section', async () => {
+  const opening = { arabic: '', transliteration: 'bismillahi alrrahmani alrraheemi', translation_de: '' };
+  mockContent = { ...mockContent, paragraphs: [opening, mockContent.paragraphs[0]] };
+
+  await act(async () => { renderer = create(<ReaderScreen />); });
+  expect(renderer.root.findByType(FlatList).props.data).toEqual([
+    { paragraph: { ...opening, arabic: basmalaParagraph.arabic }, number: 1 },
+    { paragraph: mockContent.paragraphs[1], number: 2 },
+  ]);
+  expect(mockContent.paragraphs[0].arabic).toBe('');
+});
+
+it('opens an instruction made only of notes with the Basmala', async () => {
+  const note = { kind: 'note' as const, arabic: '', transliteration: '', translation_de: '', translation_en: 'Instruction' };
+  mockContent = { ...mockContent, paragraphs: [note] };
+
+  await act(async () => { renderer = create(<ReaderScreen />); });
+  expect(renderer.root.findByType(FlatList).props.data).toEqual([
+    { paragraph: basmalaParagraph, number: null },
+    { paragraph: note, number: 1 },
+  ]);
+});
+
 it('opens the original section number even when reader settings hide an earlier section', async () => {
   mockIsAdmin = true;
+  mockSectionEditingEnabled = true;
   mockPreferences = { ...mockPreferences, showArabic: false, showTransliteration: false };
   mockContent = { ...mockContent, isImported: true, paragraphs: [
     { arabic: 'نص تجريبي', transliteration: '', translation_de: '' },
@@ -121,6 +185,7 @@ it.each([
   { isAdmin: true, isImported: false },
 ])('hides the edit action for admin=$isAdmin and imported=$isImported', async ({ isAdmin, isImported }) => {
   mockIsAdmin = isAdmin;
+  mockSectionEditingEnabled = true;
   mockContent = { ...mockContent, isImported };
   await act(async () => { renderer = create(<ReaderScreen />); });
   expect(button('contentImport.editText')).toBeUndefined();
@@ -134,6 +199,40 @@ it('formats the full document only when copying, including paragraphs outside th
   await act(async () => button('reader.copy').props.onPress());
   expect(format).toHaveBeenCalledTimes(1);
   expect(mockCopy).toHaveBeenCalledWith(expect.stringContaining('English 999'));
+});
+
+it('shows and copies each distinct source URL without source titles or excerpts', async () => {
+  const firstUrl = 'https://example.com/first';
+  const secondUrl = 'https://example.com/second';
+  const openUrl = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
+  mockContent = { ...mockContent, paragraphs: mockContent.paragraphs.slice(0, 1), sources: [
+    { id: 'first', title: 'Source title', url: firstUrl, notes: 'Source note', quotedExcerpt: 'Source excerpt' },
+    { id: 'duplicate', title: firstUrl, url: firstUrl, notes: '' },
+    { id: 'second', title: secondUrl, url: secondUrl, notes: '' },
+    { id: 'unlinked', title: 'Source without a link', notes: '' },
+  ] };
+
+  await act(async () => { renderer = create(<ReaderScreen />); });
+  const links = renderer.root.findAllByType(Text).filter((node) => node.props.accessibilityRole === 'link');
+  expect(links.map((link) => link.props.children)).toEqual([firstUrl, secondUrl]);
+  const sourceDetails = ['Source title', 'Source excerpt', 'Source note', 'Source without a link'];
+  expect(texts().filter((text) => sourceDetails.includes(text))).toEqual([]);
+  await act(async () => links[0].props.onPress());
+  expect(openUrl).toHaveBeenCalledWith(firstUrl);
+
+  await act(async () => button('reader.copy').props.onPress());
+  expect(mockCopy.mock.calls[0][0].split('\n\n').at(-1)).toBe(`reader.sourcesShareTitle\n${firstUrl}\n${secondUrl}`);
+});
+
+it('omits the sources section when a text has no source URL', async () => {
+  mockContent = { ...mockContent, paragraphs: mockContent.paragraphs.slice(0, 1), sources: [
+    { id: 'unlinked', title: 'Source without a link', notes: '' },
+  ] };
+
+  await act(async () => { renderer = create(<ReaderScreen />); });
+  expect(texts()).not.toContain('reader.sources');
+  await act(async () => button('reader.copy').props.onPress());
+  expect(mockCopy).not.toHaveBeenCalledWith(expect.stringContaining('reader.sourcesShareTitle'));
 });
 
 it('updates card visibility, translation fallback and font sizes with reader preferences', async () => {
@@ -206,6 +305,7 @@ it('hides translation choices for missing translations and bundled placeholder t
   await act(async () => renderer.update(<ReaderScreen />));
   expect(translationChoices()).toHaveLength(0);
   expect(texts()).not.toContain('reader.translationLanguage');
+  expect(texts()).not.toContain(basmalaParagraph.arabic);
 });
 
 it('restores the saved scroll offset and continues saving reading progress', async () => {

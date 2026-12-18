@@ -6,7 +6,7 @@ import { getReaderDraftError, slugFromTitle } from './reader-draft-validation';
 const original = 'نص تجريبي\nlatin sample\nEnglish sample';
 const valid: ReaderDraft = {
   id: 'reader-test', title: 'Example title', slug: 'example-title', contentType: 'ziyarah',
-  notes: '', sourceTitle: '', sourceUrl: '', placeIds: ['place-test'],
+  notes: '', sourceTitle: '', sourceUrls: '', placeIds: ['place-test'],
   translationLanguage: 'en',
   rawText: original, parsedRaw: original, rawGerman: '', unresolved: [], updatedAt: null, wasPublished: false,
   paragraphs: [{ arabic: 'نص تجريبي', transliteration: 'latin sample', translation_de: '', translation_en: 'English sample' }],
@@ -32,8 +32,9 @@ describe('reader draft input validation', () => {
     [{ slug: 'name--with-gap' }, 'slug'],
     [{ slug: 'x'.repeat(121) }, 'slug'],
     [{ placeIds: [] }, 'place'],
-    [{ sourceUrl: 'example.invalid/source' }, 'sourceUrl'],
-    [{ sourceUrl: 'https://example.invalid/a b' }, 'sourceUrl'],
+    [{ sourceUrls: 'example.invalid/source' }, 'sourceUrl'],
+    [{ sourceUrls: 'https://example.invalid/a b' }, 'sourceUrl'],
+    [{ sourceUrls: 'https://example.invalid/source\njavascript:invalid' }, 'sourceUrl'],
     [{ paragraphs: [] }, 'previewMissing'],
     [{ paragraphs: [], rawText: '' }, 'text'],
   ] as [Partial<ReaderDraft>, string][])('identifies the specific invalid input (%s)', (change, field) => {

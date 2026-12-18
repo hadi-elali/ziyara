@@ -1,5 +1,5 @@
 import type { ReligiousContentRecord } from '@/domain/database';
-import type { ReligiousContent, ReligiousContentType } from '@/domain/types';
+import type { ReligiousContent, ReligiousContentType, SourceReference } from '@/domain/types';
 import { importMixedText } from '@/features/content-import/import-text';
 
 // Lists must not download every full document (up to several MB per entry).
@@ -12,6 +12,11 @@ const religiousContentTypes: ReligiousContentType[] = [
   'surah',
   'instruction',
 ];
+
+export function getReaderSourceUrls(content: ReligiousContentRecord) {
+  return [...new Set([content.source_url ?? '', ...(content.additional_source_urls ?? [])]
+    .map((url) => url.trim()).filter(Boolean))];
+}
 
 export function mapReligiousContentMetadata(
   content: ReligiousContentRecord,
@@ -27,16 +32,27 @@ export function mapReligiousContentMetadata(
     return undefined;
   }
 
+  const primaryUrl = content.source_url?.trim();
+  const sources: SourceReference[] = [];
+  if (content.source_title || primaryUrl) {
+    sources.push({
+      id: `import-${content.id}`, title: content.source_title || primaryUrl || '', url: primaryUrl || undefined,
+      notes: '', contentPolicy: content.content_policy,
+    });
+  }
+  getReaderSourceUrls(content).filter((url) => url !== primaryUrl).forEach((url, index) => {
+    sources.push({
+      id: `import-${content.id}-${index + 2}`, title: url, url, notes: '', contentPolicy: content.content_policy,
+    });
+  });
+
   return {
     isRemote: true,
     isImported: content.is_imported === true,
     contentPolicy: content.content_policy,
     updatedAt: content.updated_at,
     placeIds: content.place_ids ?? [],
-    sources: content.source_title || content.source_url ? [{
-      id: `import-${content.id}`, title: content.source_title || content.source_url || '', url: content.source_url || undefined,
-      notes: '', contentPolicy: content.content_policy,
-    }] : content.is_imported ? [] : undefined,
+    sources: sources.length || content.is_imported ? sources : undefined,
     id: content.id,
     language: content.language,
     notes: content.notes,

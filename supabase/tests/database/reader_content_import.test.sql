@@ -63,6 +63,20 @@ select lives_ok($$select public.admin_save_reader_content(meta || '{"id":"reader
 select is((select source_title from public.religious_contents where id = 'reader-url-test'), 'https://example.invalid/source', 'URL-only source remains an actual source');
 select is((select verification_status from public.religious_contents where id = 'reader-url-test'), 'needs_review', 'obsolete client flags cannot manufacture verification');
 select is((select reviewed_by from public.religious_contents where id = 'reader-url-test'), null, 'obsolete client reviewer is ignored');
+select lives_ok($$select public.admin_save_reader_content(meta || '{"id":"reader-url-test","slug":"reader-url-test","publish":true,"additional_source_urls":["https://example.invalid/another-source","https://example.invalid/third-source"]}', blocks, 'original', 'de',
+  (select updated_at from public.religious_contents where id = 'reader-url-test')) from reader_test_payload$$, 'admin adds multiple sources to an existing text');
+select is((select additional_source_urls from public.published_reader_documents where id = 'reader-url-test'),
+  array['https://example.invalid/another-source', 'https://example.invalid/third-source'], 'published catalog carries the links in editor order');
+select throws_ok($$select public.admin_save_reader_content(meta || '{"id":"reader-url-test","slug":"reader-url-test","publish":true,"additional_source_urls":["javascript:invalid"]}', blocks, 'original', 'de',
+  (select updated_at from public.religious_contents where id = 'reader-url-test')) from reader_test_payload$$, '22023', null, 'invalid links cannot be published');
+select lives_ok($$select public.admin_save_reader_content(meta || '{"id":"reader-url-test","slug":"reader-url-test","publish":true}', blocks, 'original', 'de',
+  (select updated_at from public.religious_contents where id = 'reader-url-test')) from reader_test_payload$$, 'legacy editor can still save the text');
+select is((select additional_source_urls from public.published_reader_documents where id = 'reader-url-test'),
+  array['https://example.invalid/another-source', 'https://example.invalid/third-source'], 'legacy saves preserve additional sources');
+select lives_ok($$select public.admin_save_reader_content(meta || '{"id":"reader-url-test","slug":"reader-url-test","publish":true,"additional_source_urls":[]}', blocks, 'original', 'de',
+  (select updated_at from public.religious_contents where id = 'reader-url-test')) from reader_test_payload$$, 'admin can remove additional sources');
+select is((select additional_source_urls from public.published_reader_documents where id = 'reader-url-test'),
+  '{}'::text[], 'removed sources disappear from the published catalog');
 select lives_ok($$select public.admin_save_reader_content(meta || '{"id":"reader-english-only","slug":"reader-english-only","publish":true}',
   '[{"arabic":"نص تجريبي","transliteration":"latin sample","translation_en":"English only"}]', 'original', '', null)
   from reader_test_payload$$, 'English-only text can be published without German');

@@ -1,7 +1,55 @@
 import { religiousContentPlaceholder } from '@/data/religiousContent';
-import type { TextParagraph } from '@/domain/types';
+import type { ReligiousContent, TextParagraph } from '@/domain/types';
 import type { ReaderPreferences } from '@/features/storage/useReaderPreferences';
 import { stripInlineFormatting } from '@/features/content-import/import-text';
+
+function startsWithArabicBasmala(text: string) {
+  const arabic = stripInlineFormatting(text)
+    .normalize('NFKC')
+    .replace(/[\p{M}\p{Cf}\p{P}\sـ]/gu, '')
+    .replace(/ٱ/g, 'ا')
+    .replace(/ی/g, 'ي');
+
+  return /^(?:﷽|بسماللهالرحما?نالرحيم)/u.test(arabic);
+}
+
+function startsWithTransliteratedBasmala(text: string) {
+  const transliteration = text
+    .normalize('NFKD')
+    .replace(/[^a-z]/gi, '')
+    .toLowerCase();
+
+  return /^bismillahi?(?:al)?r+ahmani?(?:al)?r+ah(?:i|ee)mi?/.test(transliteration);
+}
+
+function hasReaderText(paragraph: TextParagraph) {
+  return [paragraph.arabic, paragraph.transliteration, paragraph.translation_de, paragraph.translation_en]
+    .some((value) => {
+      const text = value?.trim();
+      return text && text !== religiousContentPlaceholder;
+    });
+}
+
+export function getReaderBasmala(content?: ReligiousContent) {
+  if (!content) return;
+
+  const { paragraphs } = content;
+  const firstText = paragraphs.findIndex((paragraph) =>
+    (!paragraph.kind || paragraph.kind === 'text') && hasReaderText(paragraph),
+  );
+  const firstReaderBlock = firstText === -1 ? paragraphs.findIndex(hasReaderText) : firstText;
+  if (firstReaderBlock === -1) return;
+
+  const firstArabic = paragraphs.findIndex(({ arabic }) => /[\p{Script=Arabic}﷽]/u.test(arabic));
+  if (firstArabic !== -1 && startsWithArabicBasmala(paragraphs[firstArabic].arabic)) return;
+
+  const insertAt = firstArabic === -1 ? firstReaderBlock : Math.min(firstArabic, firstReaderBlock);
+  const existing = paragraphs.slice(0, insertAt + 1).findIndex(({ arabic, transliteration }) =>
+    !arabic.trim() && startsWithTransliteratedBasmala(transliteration),
+  );
+
+  return existing === -1 ? { index: insertAt, isExisting: false } : { index: existing, isExisting: true };
+}
 
 export function availableTranslationLanguages(paragraphs: readonly TextParagraph[]): ReaderPreferences['translationLanguage'][] {
   const hasTranslation = (text?: string) => Boolean(text?.trim() && text.trim() !== religiousContentPlaceholder);

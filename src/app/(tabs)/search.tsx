@@ -19,7 +19,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { useReaderCatalog } from '@/features/reader/reader-catalog';
 import { Button } from '@/components/ui/button';
 
-const filters: SearchFilter[] = ['all', 'places', 'content', 'acts'];
+const filters: SearchFilter[] = ['all', 'places', 'content'];
 
 export default function SearchScreen() {
   const params = useLocalSearchParams<{ city?: string | string[] }>();
@@ -115,15 +115,10 @@ function SearchResultCard({ result, places }: { result: SearchResult; places: Pl
     }
   }
 
-  const route =
-    result.kind === 'place'
-      ? placeRoute(result.slug)
-      : result.slug
-        ? readerRoute(result.slug)
-        : undefined;
+  const route = result.kind === 'place' ? placeRoute(result.slug) : readerRoute(result.slug);
 
   return (
-    <Card onPress={route ? () => router.push(route) : undefined}>
+    <Card onPress={() => router.push(route)}>
       <View style={styles.resultHeader}>
         <View style={styles.resultTitle}>
           <ThemedText type="heading">{result.title}</ThemedText>

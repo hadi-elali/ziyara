@@ -20,7 +20,7 @@ import { Section } from "@/components/ui/section";
 import { Spacing } from "@/constants/theme";
 import { useAuth } from "@/features/auth/auth-context";
 import { LuggageCountField } from "@/features/auth/LuggageCountField";
-import { getLuggageCount } from "@/features/auth/luggage-count";
+import { capLuggageDraft, getLuggageCount } from "@/features/auth/luggage-count";
 import { RequireAuth } from "@/features/auth/RequireAuth";
 import {
   getPartySize,
@@ -36,6 +36,8 @@ type FeedbackState = {
   isError: boolean;
   message: string;
 } | null;
+
+type TravelCountField = "partySize" | "luggage" | "carryOn" | "simCard";
 
 export default function AccountScreen() {
   return (
@@ -53,26 +55,15 @@ function AccountContent() {
     changePassword,
     deleteAccount,
     profile,
+    updateCarryOnCount,
     updateLuggageCount,
     updatePartySize,
     updateSimCardCount,
     user,
   } = useAuth();
-  const [partySize, setPartySize] = useState(
-    String(profile?.party_size ?? 1),
-  );
-  const [partyFeedback, setPartyFeedback] = useState<FeedbackState>(null);
-  const [isChangingPartySize, setIsChangingPartySize] = useState(false);
-  const [luggageCount, setLuggageCount] = useState(
-    String(profile?.luggage_count ?? 0),
-  );
-  const [luggageFeedback, setLuggageFeedback] = useState<FeedbackState>(null);
-  const [isChangingLuggageCount, setIsChangingLuggageCount] = useState(false);
-  const [simCardCount, setSimCardCount] = useState(
-    String(profile?.sim_card_count ?? 0),
-  );
-  const [simCardFeedback, setSimCardFeedback] = useState<FeedbackState>(null);
-  const [isChangingSimCardCount, setIsChangingSimCardCount] = useState(false);
+  const [countDrafts, setCountDrafts] = useState<Partial<Record<TravelCountField, string>>>({});
+  const [countFeedback, setCountFeedback] = useState<Partial<Record<TravelCountField, FeedbackState>>>({});
+  const [savingCount, setSavingCount] = useState<TravelCountField | null>(null);
   const [newEmail, setNewEmail] = useState("");
   const [emailPassword, setEmailPassword] = useState("");
   const [emailFeedback, setEmailFeedback] = useState<FeedbackState>(null);
@@ -95,117 +86,74 @@ function AccountContent() {
     },
   ];
 
-  const submitPartySizeChange = async () => {
-    setPartyFeedback(null);
-    const normalizedPartySize = getPartySize(partySize);
-
-    if (normalizedPartySize === null) {
-      setPartyFeedback({
-        isError: true,
-        message: t("family.validation.partySize"),
-      });
-      return;
-    }
-
-    setIsChangingPartySize(true);
-
-    try {
-      const { error } = await updatePartySize(normalizedPartySize);
-
-      if (error) {
-        setPartyFeedback({
-          isError: true,
-          message: error.message,
-        });
-      } else {
-        setPartySize(String(normalizedPartySize));
-        setPartyFeedback({
-          isError: false,
-          message: t("account.partySizeSuccess"),
-        });
-      }
-    } catch (error) {
-      const message = getOriginalErrorMessage(error);
-
-      if (message) setPartyFeedback({ isError: true, message });
-    } finally {
-      setIsChangingPartySize(false);
-    }
+  const savedPartySize = profile?.party_size ?? 1;
+  const partySize = countDrafts.partySize ?? String(savedPartySize);
+  const luggageCount = capLuggageDraft(
+    countDrafts.luggage ?? String(profile?.luggage_count ?? 0),
+    savedPartySize,
+  );
+  const carryOnCount = capLuggageDraft(
+    countDrafts.carryOn ?? String(profile?.carry_on_count ?? savedPartySize),
+    savedPartySize,
+  );
+  const simCardCount = countDrafts.simCard ?? String(profile?.sim_card_count ?? 0);
+  const countFields = {
+    partySize: {
+      count: getPartySize(partySize),
+      invalid: t("family.validation.partySize"),
+      update: updatePartySize,
+    },
+    luggage: {
+      count: getLuggageCount(luggageCount, savedPartySize),
+      invalid: t("luggage.validation.count"),
+      update: updateLuggageCount,
+    },
+    carryOn: {
+      count: getLuggageCount(carryOnCount, savedPartySize),
+      invalid: t("luggage.validation.count"),
+      update: updateCarryOnCount,
+    },
+    simCard: {
+      count: getSimCardCount(simCardCount),
+      invalid: t("simCards.validation.count"),
+      update: updateSimCardCount,
+    },
   };
 
-  const submitLuggageCountChange = async () => {
-    setLuggageFeedback(null);
-    const normalizedLuggageCount = getLuggageCount(luggageCount);
-
-    if (normalizedLuggageCount === null) {
-      setLuggageFeedback({
-        isError: true,
-        message: t("luggage.validation.count"),
-      });
-      return;
-    }
-
-    setIsChangingLuggageCount(true);
-
-    try {
-      const { error } = await updateLuggageCount(normalizedLuggageCount);
-
-      if (error) {
-        setLuggageFeedback({
-          isError: true,
-          message: error.message,
-        });
-      } else {
-        setLuggageCount(String(normalizedLuggageCount));
-        setLuggageFeedback({
-          isError: false,
-          message: t("account.luggageSuccess"),
-        });
-      }
-    } catch (error) {
-      const message = getOriginalErrorMessage(error);
-
-      if (message) setLuggageFeedback({ isError: true, message });
-    } finally {
-      setIsChangingLuggageCount(false);
-    }
+  const changeTravelCount = (field: TravelCountField, value: string) => {
+    setCountDrafts(current => ({ ...current, [field]: value }));
+    setCountFeedback(current => ({ ...current, [field]: null }));
   };
 
-  const submitSimCardCountChange = async () => {
-    setSimCardFeedback(null);
-    const normalizedSimCardCount = getSimCardCount(simCardCount);
+  const submitTravelCount = async (field: TravelCountField) => {
+    if (savingCount) return;
 
-    if (normalizedSimCardCount === null) {
-      setSimCardFeedback({
-        isError: true,
-        message: t("simCards.validation.count"),
-      });
+    const { count, invalid, update } = countFields[field];
+    const showResult = (feedback: FeedbackState) =>
+      setCountFeedback(current => ({ ...current, [field]: feedback }));
+
+    if (count === null) {
+      showResult({ isError: true, message: invalid });
       return;
     }
 
-    setIsChangingSimCardCount(true);
-
+    setSavingCount(field);
+    showResult(null);
     try {
-      const { error } = await updateSimCardCount(normalizedSimCardCount);
-
+      const { error } = await update(count);
       if (error) {
-        setSimCardFeedback({
-          isError: true,
-          message: error.message,
-        });
+        showResult({ isError: true, message: error.message });
       } else {
-        setSimCardCount(String(normalizedSimCardCount));
-        setSimCardFeedback({
-          isError: false,
-          message: t("account.simCardSuccess"),
-        });
+        setCountDrafts(current => ({ ...current, [field]: undefined }));
+        showResult({ isError: false, message: t(`account.${field}Success`) });
       }
     } catch (error) {
-      const message = getOriginalErrorMessage(error);
-
-      if (message) setSimCardFeedback({ isError: true, message });
+      showResult({
+        isError: true,
+        message: getOriginalErrorMessage(error) ?? t(`account.${field}Error`),
+      });
     } finally {
-      setIsChangingSimCardCount(false);
+      setSavingCount(null);
     }
   };
 
@@ -386,15 +334,16 @@ function AccountContent() {
               {t("account.partySizeBody")}
             </ThemedText>
             <PartySizeField
-              disabled={isChangingPartySize}
-              onChange={setPartySize}
+              disabled={savingCount !== null}
+              onChange={value => changeTravelCount("partySize", value)}
               value={partySize}
             />
-            <Feedback feedback={partyFeedback} />
+            <Feedback feedback={countFeedback.partySize ?? null} />
             <SubmitButton
-              isLoading={isChangingPartySize}
+              disabled={savingCount !== null}
+              isLoading={savingCount === "partySize"}
               label={t("account.partySizeSave")}
-              onPress={() => void submitPartySizeChange()}
+              onPress={() => void submitTravelCount("partySize")}
             />
           </ThemedView>
         </Section>
@@ -408,15 +357,39 @@ function AccountContent() {
               {t("account.luggageBody")}
             </ThemedText>
             <LuggageCountField
-              disabled={isChangingLuggageCount}
-              onChange={setLuggageCount}
+              disabled={savingCount !== null}
+              maximum={savedPartySize}
+              onChange={value => changeTravelCount("luggage", value)}
               value={luggageCount}
             />
-            <Feedback feedback={luggageFeedback} />
+            <Feedback feedback={countFeedback.luggage ?? null} />
             <SubmitButton
-              isLoading={isChangingLuggageCount}
+              disabled={savingCount !== null}
+              isLoading={savingCount === "luggage"}
               label={t("account.luggageSave")}
-              onPress={() => void submitLuggageCountChange()}
+              onPress={() => void submitTravelCount("luggage")}
+            />
+          </ThemedView>
+        </Section>
+
+        <Section title={t("account.carryOnTitle")}>
+          <ThemedView
+            type="surface"
+            style={[styles.panel, { borderColor: theme.border }]}
+          >
+            <LuggageCountField
+              disabled={savingCount !== null}
+              kind="carryOn"
+              maximum={savedPartySize}
+              onChange={value => changeTravelCount("carryOn", value)}
+              value={carryOnCount}
+            />
+            <Feedback feedback={countFeedback.carryOn ?? null} />
+            <SubmitButton
+              disabled={savingCount !== null}
+              isLoading={savingCount === "carryOn"}
+              label={t("account.carryOnSave")}
+              onPress={() => void submitTravelCount("carryOn")}
             />
           </ThemedView>
         </Section>
@@ -430,15 +403,16 @@ function AccountContent() {
               {t("account.simCardBody")}
             </ThemedText>
             <SimCardCountField
-              disabled={isChangingSimCardCount}
-              onChange={setSimCardCount}
+              disabled={savingCount !== null}
+              onChange={value => changeTravelCount("simCard", value)}
               value={simCardCount}
             />
-            <Feedback feedback={simCardFeedback} />
+            <Feedback feedback={countFeedback.simCard ?? null} />
             <SubmitButton
-              isLoading={isChangingSimCardCount}
+              disabled={savingCount !== null}
+              isLoading={savingCount === "simCard"}
               label={t("account.simCardSave")}
-              onPress={() => void submitSimCardCountChange()}
+              onPress={() => void submitTravelCount("simCard")}
             />
           </ThemedView>
         </Section>
@@ -726,10 +700,12 @@ function Feedback({ feedback }: { feedback: FeedbackState }) {
 }
 
 function SubmitButton({
+  disabled = false,
   isLoading,
   label,
   onPress,
 }: {
+  disabled?: boolean;
   isLoading: boolean;
   label: string;
   onPress: () => void;
@@ -739,14 +715,14 @@ function SubmitButton({
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityState={{ busy: isLoading, disabled: isLoading }}
-      disabled={isLoading}
+      accessibilityState={{ busy: isLoading, disabled: disabled || isLoading }}
+      disabled={disabled || isLoading}
       onPress={onPress}
       style={({ pressed }) => [
         styles.submitButton,
         { backgroundColor: theme.accent },
         pressed && styles.pressed,
-        isLoading && styles.disabled,
+        (disabled || isLoading) && styles.disabled,
       ]}
     >
       {isLoading ? (

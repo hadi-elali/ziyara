@@ -4,10 +4,12 @@ import type { ReligiousContent } from '@/domain/types';
 import { readSnapshot, writeSnapshot } from './reader-snapshot-storage';
 
 export const legacyReaderKey = 'ziyara.published-reader.v1';
+const readerSnapshotFormatVersion = 2;
 
 export type ReaderSnapshot = {
   version: number | null;
   contents: ReligiousContent[];
+  formatVersion?: number;
 };
 
 export function parsePublishedReaderCache(value: unknown): ReligiousContent[] | undefined {
@@ -35,7 +37,9 @@ export function parseReaderSnapshot(value: unknown): ReaderSnapshot | undefined 
   const { version } = value;
   if (typeof version !== 'number' || !Number.isSafeInteger(version) || version < 1) return undefined;
   const contents = parsePublishedReaderCache(value.contents);
-  return contents && { version, contents };
+  // Keep old snapshots readable offline and refresh them online to load additional sources.
+  const isCurrentFormat = 'formatVersion' in value && value.formatVersion === readerSnapshotFormatVersion;
+  return contents && { version: isCurrentFormat ? version : null, contents };
 }
 
 export async function loadLocalReaderSnapshot(): Promise<ReaderSnapshot | undefined> {
@@ -57,6 +61,6 @@ export async function loadLocalReaderSnapshot(): Promise<ReaderSnapshot | undefi
 
 export async function saveLocalReaderSnapshot(snapshot: ReaderSnapshot) {
   if (!parseReaderSnapshot(snapshot)) throw new Error('Die geladenen Lesetexte sind unvollständig.');
-  await writeSnapshot(snapshot);
+  await writeSnapshot({ ...snapshot, formatVersion: readerSnapshotFormatVersion });
   await AsyncStorage.removeItem(legacyReaderKey).catch(() => undefined);
 }

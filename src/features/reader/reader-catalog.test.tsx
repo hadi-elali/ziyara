@@ -117,6 +117,23 @@ it('keeps more than 20 large texts, including unopened ones, across an offline r
   expect(reader.errorKind).toBe('offline');
 });
 
+it('keeps an older catalog available offline and reloads all source links at the same server version', async () => {
+  await launch('text-a');
+  for (const key of mockFiles.keys()) {
+    mockFiles.set(key, JSON.stringify({ version: 1, contents: catalog.contents }));
+  }
+  const sourceUrl = 'https://example.invalid/source';
+  const additionalUrl = 'https://example.invalid/another-source';
+  mockVersion.mockRejectedValueOnce(new Error('Network request failed'));
+  mockPage.mockImplementation(async (after) => after ? [] : [
+    { ...row, source_url: sourceUrl, additional_source_urls: [additionalUrl] },
+  ]);
+  await restart('text-a');
+  expect(reader.content?.paragraphs).toEqual(row.reader_blocks);
+  await act(async () => catalog.refresh());
+  expect(reader.content?.sources?.map(({ url }) => url)).toEqual([sourceUrl, additionalUrl]);
+});
+
 it('installs an entire changed version and removes withdrawn texts', async () => {
   await launch();
   mockVersion.mockResolvedValue(2);

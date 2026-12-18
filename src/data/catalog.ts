@@ -1,34 +1,31 @@
 import type { Place, ReligiousContent, VerificationStatus } from '@/domain/types';
 import { allPlaces } from '@/data/places';
-import { getRecommendedActsForPlace } from '@/data/recommendedActs';
 import { religiousContent } from '@/data/religiousContent';
 import { getSourceReferencesByIds } from '@/data/sourceReferences';
 import { translate, type Language } from '@/features/i18n/i18n';
 import {
   formatPlaceLocation,
   localizePlace,
-  localizeRecommendedAct,
   localizeReligiousContent,
   localizeSourceReferences,
 } from '@/features/i18n/localizedData';
 
-export type SearchFilter = 'all' | 'places' | 'content' | 'acts';
+export type SearchFilter = 'all' | 'places' | 'content';
 
 type SearchResultBase = {
   id: string;
+  slug: string;
   subtitle: string;
   title: string;
 };
 
-type SearchResultWithDetails = SearchResultBase & {
-  description: string;
-  verificationStatus: VerificationStatus;
-};
-
 export type SearchResult =
-  | (SearchResultWithDetails & { kind: 'place'; slug: string })
-  | (SearchResultBase & { kind: 'content'; slug: string })
-  | (SearchResultWithDetails & { kind: 'act'; slug?: string });
+  | (SearchResultBase & {
+      kind: 'place';
+      description: string;
+      verificationStatus: VerificationStatus;
+    })
+  | (SearchResultBase & { kind: 'content' });
 
 function normalize(value: string) {
   return value
@@ -121,27 +118,5 @@ export function searchCatalog(
           }))
       : [];
 
-  const actResults =
-    filter === 'all' || filter === 'acts'
-      ? places.flatMap(getRecommendedActsForPlace)
-          .map((act) => localizeRecommendedAct(act, language))
-          .filter((act) =>
-            matches(query, [
-              act.title,
-              act.shortInstruction,
-              ...sourceSearchFields(act.sourceReferences, language),
-            ]),
-          )
-          .map((act) => ({
-            description: act.shortInstruction,
-            id: act.id,
-            kind: 'act' as const,
-            slug: act.contentId,
-            subtitle: translate(language, 'labels.recommendedAct'),
-            title: act.title,
-            verificationStatus: act.verificationStatus,
-          }))
-      : [];
-
-  return [...placeResults, ...contentResults, ...actResults];
+  return [...placeResults, ...contentResults];
 }
